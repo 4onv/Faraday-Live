@@ -63,6 +63,27 @@ The phone regression uses a 320 × 640 initial viewport, rotates to 568 × 320 a
 
 A fresh engine-only rerun reproduced the same candidate counts and numerical agreement, with 1.10 ms lower median, 8.06 ms p95 and 35.69 ms maximum. These measurements are distinct from HTTP latency. The service test uses two competing writes at the same revision and requires exactly one success and one HTTP 409. A dense 16-part board with three displaced endpoints exhausts 60,000 candidates and returns a verified route with no minimum claim. Concurrent workload timing depends on scheduling. The test permits different admission counts and requires explicit busy responses and successful recovery.
 
+## Endurance and handoff
+
+On 27 December 2026, `node endurance.js 175` finished 117 cycles in 175 minutes, making 1,058 HTTP requests and restarting the Node CLI 20 times. Two synthetic sessions repeatedly updated the same private save, shared and opened a challenge, checked the fault and a valid answer concurrently, confirmed one solve and an empty second book, revoked the link and verified denial. The final delete and empty-book assertion passed. Every sixth cycle starting with the first included a restart before reading back the solve count. The nearest-rank p95 of the 117 fault-check worker times was **80.87 ms**. This includes queueing. It excludes the full HTTP round trip.
+
+This run began during development. Restarts picked up changes on disk. It exercises persistence across process changes with approximately 90 seconds between cycles. It does not measure sustained throughput or uninterrupted service availability.
+
+Six separate trials launched fresh `python parity.py` and `node concurrency.js` processes 25 minutes apart. The service, numerical engine and trial scripts were identical in ef1eb73 and 56026f2. The interface changed between the first and last three trials. All six passed the same 54 analytical and 60 seeded cases. Times in the table are milliseconds. The last column measures a small request after each separate burst of 12 maximum-size requests. Each burst completed 10 and returned busy for two, then recovered.
+
+| Start (Eastern) | Browser median | Browser p95 | Browser max | Worker p95 | Recovery |
+|---|---:|---:|---:|---:|---:|
+| 02:06 | 14.7 | 41.8 | 192.0 | 21.16 | 9 |
+| 02:31 | 8.4 | 17.4 | 34.8 | 12.91 | 14 |
+| 02:56 | 11.4 | 30.4 | 48.2 | 16.08 | 16 |
+| 03:21 | 13.8 | 44.0 | 102.4 | 30.52 | 7 |
+| 03:46 | 21.0 | 59.3 | 94.3 | 25.33 | 43 |
+| 04:11 | 30.7 | 86.8 | 279.0 | 51.64 | 18 |
+
+These are six samples on a shared cloud machine. An earlier development pass outside this series reached a 1,190 ms maximum and 114.7 ms p95. The observed variation precludes a response-time guarantee.
+
+The release browser run of `handoff_test.py` transferred the standalone JSON byte for byte, received HTTP 409 on the second tab's stale update and preserved both edits. The visible page noticed a service stop after 10.357 s on its 15 s status poll. Restart to displaying both saved circuits took 230 ms in that run. Both snapshots were re-exported and compared byte for byte. A second Chromium profile could solve the shared copy, could not list the private saves and lost permission to recheck when the owner revoked the link. Both profiles used one computer. No separate device or network service was used.
+
 ## Reproduction
 
 Run from the source root.

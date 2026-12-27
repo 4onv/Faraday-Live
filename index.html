@@ -20,7 +20,7 @@
 <div id="mat">
 <div class="line trace"><div class="keys"><button id="move">Move</button><button id="probe">Probe</button><button id="sweep" aria-controls="scope">Sweep</button></div><span id="brief" aria-live="polite"></span><button id="center" aria-label="Center on selected contact" hidden>Center</button><button id="zoom">Zoom +</button></div>
 <div id="scroll" tabindex="0" aria-label="Scrollable board"><svg id="board" role="grid" aria-label="Breadboard. Use arrow keys, Enter to select, Escape to cancel."></svg></div>
-<div class="line legend"><span id="supply"></span><span id="labState" role="status" title="Export the wiring here, then import the JSON in the local lab to save and check it."><b id="linkState">Offline</b> · <span id="saveState">Export JSON</span></span><span id="readout"></span></div>
+<div class="line legend"><span id="supply"></span><span id="labState" role="status" title="Export the wiring here, then import the JSON in the local lab to save and check it."><b id="linkState">Browser only</b> · <span id="saveState">Export JSON</span></span><span id="readout"></span></div>
 </div>
 <div id="pinPad" class="hand">
 <select id="letter" aria-label="Pin row"></select>
@@ -46,7 +46,7 @@
 <article id="panel"></article>
 </aside>
 </div>
-<footer class="line"><span>Virtual DC model · 0.1–5 V · No hardware safety assessment</span><a href="classic.html">Original LED lab ↗</a></footer>
+<footer class="line"><span>Virtual DC model · 0.1–5 V · No hardware safety assessment</span><a href="https://github.com/4onv/Faraday-Live#start-the-full-lab">Run the full lab ↗</a><a href="classic.html">Original LED lab ↗</a></footer>
 </main>
 <dialog id="dialog" aria-labelledby="dtitle"><div class="line"><h2 id="dtitle"></h2><button id="close">Close ×</button></div><div id="content"></div><p id="error" role="alert"></p></dialog>
 <script src="engine.js"></script><script src="bench.js"></script>

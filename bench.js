@@ -68,6 +68,104 @@ const occupied = () => pins(board.parts)
 const netFor = (p) =>
   info.net[occupied().findIndex((q) => strip(p) === strip(q))]
 const voltage = (p) => dc.volts?.get(netFor(p))
+const handheld = matchMedia(
+  '(max-width: 800px), (max-width: 960px) and (max-height: 500px)',
+)
+function mountMeter() {
+  if (handheld.matches) $('mat').append($('meter'))
+  else document.querySelector('aside').prepend($('meter'))
+}
+mountMeter()
+handheld.addEventListener('change', () => {
+  mountMeter()
+  draw()
+  if (handheld.matches && !probe && selected < 0)
+    $('readout').textContent = $('brief').textContent
+  recenter()
+})
+function toggleFiles(open) {
+  $('tools').setAttribute('aria-expanded', open)
+}
+$('tools').onclick = () =>
+  toggleFiles($('tools').getAttribute('aria-expanded') !== 'true')
+$('files').addEventListener('click', () => {
+  if (handheld.matches) toggleFiles(false)
+})
+document.addEventListener('keydown', (e) => {
+  if (
+    e.key === 'Escape' &&
+    $('tools').getAttribute('aria-expanded') === 'true'
+  ) {
+    toggleFiles(false)
+    $('tools').focus()
+  }
+})
+$('dialog').addEventListener('close', () => {
+  if (handheld.matches && document.activeElement === document.body)
+    $('tools').focus()
+})
+function recenter() {
+  const view = $('scroll')
+  const hole = $('board').querySelector('[data-hole="' + cursor + '"]')
+  if (!hole) return
+  const box = hole.getBoundingClientRect(),
+    frame = view.getBoundingClientRect()
+  view.scrollLeft += box.left + box.width / 2 - frame.left - frame.width / 2
+  view.scrollTop += box.top + box.height / 2 - frame.top - frame.height / 2
+}
+$('center').onclick = recenter
+$('typing').onclick = () => {
+  const open = $('typing').getAttribute('aria-expanded') !== 'true'
+  $('typing').setAttribute('aria-expanded', open)
+  if (open) $('coord').focus()
+}
+$('letter').innerHTML = [...rows]
+  .map((r) => '<option>' + r + '</option>')
+  .join('')
+function pinControls() {
+  if ($('column').options.length !== board.size)
+    $('column').innerHTML = Array.from(
+      { length: board.size },
+      (_, n) => '<option>' + (n + 1) + '</option>',
+    ).join('')
+  $('letter').value = cursor[0]
+  $('column').value = col(cursor)
+  $('contact').textContent =
+    (tool === 'probe'
+      ? 'Read '
+      : selected < 0
+        ? 'Pick '
+        : selected === occupied().indexOf(cursor)
+          ? 'Cancel '
+          : 'To ') + cursor
+  const cell = $('board').querySelector('[data-hole="' + cursor + '"]')
+  const prev = $('board').querySelector('[tabindex="0"]')
+  if (prev && prev !== cell) prev.setAttribute('tabindex', '-1')
+  cell?.setAttribute('tabindex', '0')
+}
+function aim() {
+  cursor = $('letter').value + $('column').value
+  pinControls()
+  const at = occupied().indexOf(cursor)
+  notice(
+    cursor +
+      ' · ' +
+      (at < 0 ? 'Free contact' : info.label(at)) +
+      ' · ' +
+      (tool === 'probe'
+        ? 'Read voltage'
+        : selected >= 0
+          ? 'Choose destination'
+          : 'Select a lead'),
+  )
+  recenter()
+}
+$('letter').onchange = $('column').onchange = aim
+$('contact').onclick = () => {
+  pick(cursor)
+  pinControls()
+  recenter()
+}
 function draw() {
   const svg = $('board'),
     n = board.size,
@@ -182,6 +280,7 @@ function draw() {
     s += '</g>'
   }
   svg.innerHTML = s
+  pinControls()
 
   $('readout').textContent = point
     ? point +
@@ -273,7 +372,7 @@ function meter() {
   $('meter').innerHTML = `<div class="display">
   <div class="line"><small>${probe ? 'RED ' + probe + ' − ' + (black || 'V1−') : 'SOURCE CURRENT'}</small><small>DC ⎓</small></div>
   <div class="line dialLine"><div class="digits">${val == null ? '— — —' : digits(val, factor)} <span>${unit}</span></div>
-  <button id="scopeButton" title="Compare current with reference" aria-expanded="${sweepOn}">${traceChart(false)}<small>DC sweep ${sweepOn ? '−' : '+'}</small></button></div>
+  <button id="scopeButton" aria-label="Toggle DC sweep" title="Compare current with reference" aria-expanded="${sweepOn}">${traceChart(false)}<small>DC sweep ${sweepOn ? '−' : '+'}</small></button></div>
   <div class="scale"><div style="width:${old}"></div></div>
   <div class="line"><small>${dc.error ? 'FAULT' : val == null ? 'FLOAT' : fmt(dc.power * 1000, 2) + ' mW total'}</small><small>|MAX| ${max} ${unit}</small></div></div>`
   const fill = $('meter').querySelector('.scale div')
@@ -606,7 +705,7 @@ function diagnosis() {
     return (
       warning +
       `<h2 class="ok">Connections match</h2><p>${problems.length ? 'The reference has electrical warnings. Review the model before drawing conclusions.' : 'All terminal pairs agree with the reference.'}</p>
-  <p>${attempts} edits · ${hints} hints · ${dc.error ? 'DC reading unavailable' : currentText(dc.amps * 1000) + ' simulated draw'}</p>
+  <p>${attempts} edit${attempts === 1 ? '' : 's'} · ${hints} hint${hints === 1 ? '' : 's'} · ${dc.error ? 'DC reading unavailable' : currentText(dc.amps * 1000) + ' simulated draw'}</p>
   <button class="primary wide" id="next">${mode === 'challenge' ? 'New challenge' : mode === 'guided' ? 'Next lesson' : 'Return to design'}</button>${mode === 'guided' ? quiz() : ''}<h3>Verify the result</h3>` +
       network()
     )
@@ -644,26 +743,34 @@ function diagnosis() {
   if (!search.exact)
     out +=
       '<p>Search stopped at two endpoint edits or 60,000 candidates. The routes work, but a shorter one may exist.</p>'
-  out += search.plans
-    .map((plan, k) => {
-      const changed = clone(board)
-      plan.forEach((m) => (changed.parts[m.idx >> 1].p[m.idx % 2] = m.to))
-      const forecast = solve(changed)
-      const m = plan[0],
-        term = info.label(m.idx)
-      const destination = +m.to.slice(1)
-      const mates = occupied()
-        .map((p, i) =>
-          strip(p) === strip(m.to) && !plan.some((x) => x.idx === i)
-            ? info.label(i)
-            : null,
-        )
-        .filter(Boolean)
-      return `<div class="plan"><b>${k + 1} &nbsp; ${plan.map((x) => info.label(x.idx) + ' ' + x.from + ' → ' + x.to).join(' · ')}</b>
+  const proposals = search.plans.map((plan, k) => {
+    const changed = clone(board)
+    plan.forEach((m) => (changed.parts[m.idx >> 1].p[m.idx % 2] = m.to))
+    const forecast = solve(changed)
+    const m = plan[0],
+      term = info.label(m.idx)
+    const destination = +m.to.slice(1)
+    const mates = occupied()
+      .map((p, i) =>
+        strip(p) === strip(m.to) && !plan.some((x) => x.idx === i)
+          ? info.label(i)
+          : null,
+      )
+      .filter(Boolean)
+    return `<div class="plan ${k === 0 ? 'leadPlan' : ''}">${k === 0 ? '<small>First repair to try</small>' : ''}<b>${plan.map((x) => info.label(x.idx) + ' ' + x.from + ' → ' + x.to).join(' · ')}</b>
     <p>${term} moves to ${strip(m.to) % 2 ? 'lower' : 'upper'} strip ${destination}${mates.length ? ' with ' + mates.join(', ') : ''}. ${forecast.error ? forecast.error : currentText(forecast.amps * 1000) + ' after repair.'}</p>
     <div class="row"><button data-preview="${k}" aria-label="Trace repair ${k + 1}">Trace</button><button class="${k === 0 ? 'primary' : ''}" data-plan="${k}">Apply ${plan.length} edit${plan.length === 1 ? '' : 's'}</button></div></div>`
-    })
-    .join('')
+  })
+  out += proposals[0]
+  if (proposals.length > 1)
+    out +=
+      '<details class="alternatives"><summary>Compare ' +
+      (proposals.length - 1) +
+      ' other route' +
+      (proposals.length > 2 ? 's' : '') +
+      '</summary>' +
+      proposals.slice(1).join('') +
+      '</details>'
   return out + targetList()
 }
 function targetList() {
@@ -713,9 +820,9 @@ function render(note = '', keep = false) {
       ? (index === -1 ? 'CUSTOM' : 'SEED ' + seed) +
         '  /  ' +
         attempts +
-        ' EDITS  /  ' +
+        (attempts === 1 ? ' EDIT  /  ' : ' EDITS  /  ') +
         hints +
-        ' HINTS'
+        (hints === 1 ? ' HINT' : ' HINTS')
       : mode === 'free'
         ? 'CUSTOM BOARD  /  ' +
           (board.goal ? 'REFERENCE LOCKED' : 'FREE PLACEMENT')
@@ -752,6 +859,7 @@ function render(note = '', keep = false) {
   $('redo').disabled = !future.length
   $('supply').textContent = 'V1  /  ' + board.parts[0].v + ' V'
   $('zoom').textContent = zoom ? 'Fit −' : 'Zoom +'
+  $('center').hidden = !zoom
   draw()
   meter()
   $('rack').innerHTML = board.parts
@@ -771,6 +879,7 @@ function render(note = '', keep = false) {
         : diagnosis()
   drawGraph()
   if (!keep) panel.scrollTop = 0
+  document.dispatchEvent(new Event('bench-render'))
   $('brief').textContent = dc.error
     ? dc.code === 'short'
       ? 'Supply short'
@@ -782,6 +891,8 @@ function render(note = '', keep = false) {
         : info.issues.length +
           ' pair mismatch' +
           (info.issues.length > 1 ? 'es' : '')
+  if (handheld.matches && !probe && selected < 0)
+    $('readout').textContent = $('brief').textContent
   $('brief').className = dc.error || info.issues.length ? 'attention' : ''
   const status = dc.error
     ? dc.error + ' '
@@ -805,6 +916,12 @@ function clearPick(destination = 'B1') {
   search = null
 }
 function start(b, nextMode, nextTab = 'debug') {
+  document.dispatchEvent(
+    new CustomEvent('bench-start', { detail: { reset: b === original } }),
+  )
+  setInspector(true)
+  zoom = false
+
   board = validate(b)
   original = clone(board)
   mode = nextMode
@@ -842,6 +959,7 @@ function restore(src, dest) {
 function pick(p) {
   preview(null)
   cursor = p
+  pinControls()
   const at = occupied().indexOf(p)
   if (tool === 'probe') {
     probe = p
@@ -903,6 +1021,7 @@ function focusCell(p) {
   if (old) old.setAttribute('tabindex', '-1')
   const cell = $('board').querySelector('[data-hole="' + p + '"]')
   cell.setAttribute('tabindex', '0')
+  pinControls()
   cell.focus()
 }
 $('board').onclick = (e) => {
@@ -1171,10 +1290,23 @@ $('reset').onclick = () => start(original, mode, tab)
 $('zoom').onclick = () => {
   zoom = !zoom
   render()
+  recenter()
 }
+function setInspector(open) {
+  $('fold').setAttribute('aria-expanded', open)
+  $('fold').setAttribute(
+    'aria-label',
+    open ? 'Collapse inspector' : 'Expand inspector',
+  )
+  $('fold').textContent = open ? '⌃' : '⌄'
+  if (open) drawGraph()
+}
+$('fold').onclick = () =>
+  setInspector($('fold').getAttribute('aria-expanded') !== 'true')
 for (const id of ['debug', 'measure', 'build'])
   $(id).onclick = () => {
     tab = id
+    setInspector(true)
     if (tab === 'measure') {
       selected = -1
       tool = 'probe'

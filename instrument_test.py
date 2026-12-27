@@ -10,8 +10,13 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.set_default_timeout(5000)
         p.goto(Path(entry).resolve().as_uri())
-        hit=p.tap if w<500 else p.click
+        action=p.tap if w<500 else p.click
+        def hit(selector):
+            if selector in ('#open','#runs','#guide','#save') and not p.is_visible(selector):
+                action('#tools')
+            action(selector)
         def coord(address):
+            if not p.is_visible('#coord'):hit('#typing')
             p.fill('#coord',address)
             p.press('#coord','Enter')
         def save(selector):

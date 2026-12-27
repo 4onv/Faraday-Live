@@ -1,6 +1,6 @@
 # Faraday-Live · Verification report
 
-**Scope.** This report covers the virtual DC workbench, beginning with the public revision 3f81cde through the final keyboard, graph and numerical audit. Measurements are from a cloud Linux environment with Node 24.24.0. Reproduce the tables with the scripts in the same revision as this report. Test cases are generated or analytical. No student outcomes, device measurements or performance on a physical phone were collected.
+**Scope.** This report covers the virtual DC workbench, beginning with the public revision 3f81cde through the SQLite service and compact mobile layout. Measurements are from a cloud Linux environment with Node 24.24.0. Reproduce the tables with the scripts in the same revision as this report. Test cases are generated or analytical. No student outcomes, device measurements or performance on a physical phone were collected.
 
 ## What the audit found
 
@@ -37,9 +37,30 @@ The browser suite checks the distinction between an open wire, 33.0 nA of leakag
 | Direct enumeration, 60,000-candidate cap | 4,706,905 | 164 |
 | Grouping interchangeable empty strips, same cap | 522,085 | 200 |
 
-The optimized run examined 88.9% fewer candidates. In the final single pass the lower median was 0.95 ms, p95 7.14 ms and maximum 19.28 ms. For each seed in ascending order, `verify.js` times one call to `repairs` with `performance.now()`, then runs the uncompressed search outside that timer. Sorting the 200 durations gives the 100th, 190th and 200th observations reported here. These are Node timings around the compressed repair function only. There is no separate warm-up. Process load and runtime affect timing. The larger candidate counts for the other algorithm do not establish a measured wall-clock speedup. The search limit applies to each board. Completion on this sample gives no guarantee for unrelated designs.
+The optimized run examined 88.9% fewer candidates. In the earlier file-mode pass the lower median was 0.95 ms, p95 7.14 ms and maximum 19.28 ms. For each seed in ascending order, `verify.js` times one call to `repairs` with `performance.now()`, then runs the uncompressed search outside that timer. Sorting the 200 durations gives the 100th, 190th and 200th observations reported here. These are Node timings around the compressed repair function only. There is no separate warm-up. Process load and runtime affect timing. The larger candidate counts for the other algorithm do not establish a measured wall-clock speedup. The search limit applies to each board. Completion on this sample gives no guarantee for unrelated designs.
 
 The 200 boards span five lessons (41, 39, 40, 40 and 40 instances). A separate graph checker verifies final connectivity and every intermediate placement, including forced fallback. The additional audit uses 144 generated perturbations on three six-column designs. Four were already equivalent. Of 140 actual faults, 46 admitted a one-move repair. For the other 94, enumeration of every legal single endpoint move excluded a one-step fix and a valid two-step route established the upper bound. These cases may repeat electrical topologies.
+
+## Local service checks
+
+The connected workbench uses a loopback Node 24.24.0 process on Linux. Tests below use throwaway SQLite databases and synthetic profiles. Browser tests use Chromium 158.0.8127.0. A successful check attests to the submitted board state, under the model described in [ENGINEERING.md](ENGINEERING.md).
+
+| Test | Workload | Result |
+|---|---|---|
+| `node service_test.js` | 158 HTTP requests with two profiles | Private saves, concurrent revision conflict, sharing, revocation, restart, expiry, rate and capacity limits, invalid boards, overload flags and a three-move fallback passed |
+| `python lab_test.py` | Node CLI, three profiles, a second tab, real process stop and restart | Recovered the saved circuit and measurement record. Stale profile detection, denied access, revocation during an open dialog, check sheet export and board transfer were exercised |
+| `python parity.py` | 24 bridges, 30 LED networks, 60 challenge seeds | Maximum analytical discrepancy 1.34 × 10⁻¹⁵ V and 9.72 × 10⁻¹⁷ A. Across the seeded cases, browser and service agreed on readings, completion status of the search, route ordering and 161,633 candidates |
+| `node concurrency.js` | Two profiles sending 12 simultaneous 300-contact boards, each with a 60,000-candidate budget | One run completed 10 and returned busy for 2. Both book reads completed in 23 ms or less and a subsequent small check succeeded |
+
+The 24 bridge cases use exact rational coefficients and a two-by-two determinant for the two midpoint voltages. The 30 LED cases use series-current formulas for five supplies, three resistances and both polarities. The script compares both the browser and service to those analytical results, then compares the server response to the in-page engine on seeds 0–59. These particular seeds contained no ideal-source shorts. Separate service and browser tests cover shorts. The server and client share solver code. Direct parity is an integration test. The rational formulas, scalar bisection and independent graph traversal supply distinct checks on the shared implementation.
+
+The phone regression uses a 320 × 640 initial viewport, rotates to 568 × 320 and 844 × 390 with the bench scrolled into view, then returns to desktop. It checks visibility of the board, meter and contact button and preservation of a 3.300 V reading. The 390 × 844 touch profile solves a shared circuit using the row and column selectors, exercises Zoom and Center, and verifies a −1.414 V probe difference. Automated axe rules found no violations in six connected states including the desktop bench, lab book, fault report, lesson record, touch view and narrow check sheet. This does not establish support for every assistive technology or hardware device.
+
+## Timing method
+
+`parity.py` starts a fresh CLI service with its own SQLite file and Chromium process. It submits the 54 analytical cases first. For each subsequent seed, the test computes the in-page answer before starting the round-trip timer. Browser time covers the local fetch through response JSON parsing. Server compute time covers worker queueing, transfer, validation, solving, route search and independent checks. It excludes request parsing, the final SQLite transaction and response delivery. Reported percentiles are nearest ranks from the 60 per-seed observations. The two-worker service and browser share the test machine. This measures loopback latency without a WAN or physical handset.
+
+A fresh engine-only rerun reproduced the same candidate counts and numerical agreement, with 1.10 ms lower median, 8.06 ms p95 and 35.69 ms maximum. These measurements are distinct from HTTP latency. The service test uses two competing writes at the same revision and requires exactly one success and one HTTP 409. A dense 16-part board with three displaced endpoints exhausts 60,000 candidates and returns a verified route with no minimum claim. Concurrent workload timing depends on scheduling. The test permits different admission counts and requires explicit busy responses and successful recovery.
 
 ## Reproduction
 
@@ -49,12 +70,17 @@ Run from the source root.
 node verify.js
 node audit.js
 node test.js
+node service_test.js
+node concurrency.js
 python bundle.py
 python workbench_test.py
 python instrument_test.py
 python browser_test.py
+python lab_test.py
+python parity.py
 python capture.py
-python demo.py
+python showcase.py
+node endurance.js 1
 ```
 
 The browser suite needs Playwright and Chromium. Set CHROME to a compatible executable or install Playwright Chromium. Set AXE to a local axe-core script to include automated accessibility rules. The audit used axe-core 4.14.1 on the opening, measurement and expanded sweep views. The original lab regression suite covers 648 one-end relocations and 300 shuffled layouts. The updated UI checks use desktop Chromium and narrow touch emulation, keyboard controls, reduced motion, custom switches, replay after export, invalid inputs and recovery. Automated checks do not establish full accessibility compliance. See ENGINEERING.md for solver assumptions and README.md for setup.

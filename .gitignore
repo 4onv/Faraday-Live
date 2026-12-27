@@ -5,3 +5,13 @@ __pycache__/
 sweep-[0-9]*.png
 probe-[0-9]*.png
 bridge-[0-9]*.png
+
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+bench-[0-9]*.png
+field-[0-9]*.png
+receipt-[0-9]*.png
+record-[0-9]*.png

@@ -6,21 +6,37 @@ A student builds a series circuit and the LED stays dark. The blue jumper misses
 
 **Faraday-Live** is a local, interactive DC breadboard workbench for introductory electronics students. Cosmo Hacks 2026 · College/University division.
 
-![Red probe at E9, COM pinned at A1. The meter shows −1.414 V.](docs/probe.png)
+![Faraday-Live shows the first ranked repair on the actual breadboard.](docs/bench.png)
 
-## Start in a minute
+## Start the full lab
 
-[Download the source ZIP](https://github.com/4onv/Faraday-Live/archive/refs/heads/main.zip), extract it, and open **index.html**. A current browser with structuredClone, ResizeObserver and SVG support is sufficient. No package install, account, API keys, upload, or server needed. For localhost, run `python -m http.server 8000 --bind 127.0.0.1` and visit http://127.0.0.1:8000.
+[Download the source ZIP](https://github.com/4onv/Faraday-Live/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing **service.js**. Use Node 24 LTS and a recent browser.
+
+```sh
+node service.js
+```
+
+Open [127.0.0.1:4173](http://127.0.0.1:4173) and keep the terminal open. The service uses built-in SQLite and worker threads. It needs no package install, external connection or API key. Your lab book belongs to this browser profile and expires after 30 days. Use **Export** to keep a permanent copy.
+
+**Offline file mode.** Open **index.html** directly for local editing, the solver, guided practice, challenges and JSON replay. The lab book, verified progress and sharing require the Node service. The standalone HTML has the same file-mode features.
+
+## Run a bench check
 
 1. **Move** the blue end at D8. Try E9. The editor rejects an occupied contact and keeps the selection. Try A9 instead. The LED lights and the meter reads 4.286 mA.
-2. **Measure** E9. Its net reads approximately 1.886 V relative to the negative supply terminal. The graph shows both LED pins, the supply, resistor and wire ends. Vertical lines are nets. Only dots indicate connections.
+2. Choose **Check circuit & record**, then **Go to probes**. **Measure** E9. Its net reads approximately 1.886 V relative to the negative supply terminal. The graph shows both LED pins, the supply, resistor and wire ends. Vertical lines are nets. Only dots indicate connections. Select **Check circuit** again and open the lesson record.
 3. **Undo** and inspect **Diagnose**. Trace a ranked edit before applying it. D9 and A9 both share E9’s metal strip. Compare your answer with the lesson question.
 4. Select **Challenge → Shuffle** and enter seed **421**. The current alone cannot prove the topology is correct. Compare intended nets, probe the board and optionally reveal two levels of help.
 5. Choose **Design** to copy the current wiring. Edit components, create a blank board or resize it. Once you have a reference, select **Set reference**, introduce faults and export the exercise. Import the JSON on a different device. Export before switching modes or reloading.
 
+The local lab verifies the netlist and probe positions on the server. In **Lab book**, save a private circuit and reopen it after a service restart. For a valid unsolved reference, choose **Share challenge** to enable a revocable link on this computer. Try it in a second browser profile. [Full two-profile walkthrough, API and storage limits](LOCAL-LAB.md).
+
+On a phone layout the meter stays under the board. Use the row and column selectors to aim, then **Pick**, **To** or **Read**. Use **Zoom +**, **Center** and **Fit −** for a close view. The chevron folds the inspector, and **Tools** opens file actions.
+
 Keyboard users can tab to the board and use arrows, Enter or Space, and Escape. The Parts inspector offers coordinate selectors as an alternative to tapping contacts. Use Zoom and scroll for dense layouts. Motion follows the browser’s reduced-motion preference.
 
-[Desktop fault preview](docs/bridge.png) · [Narrow touch layout](docs/mobile.png) · [Engineering notes and benchmark](ENGINEERING.md) · [Original LED lab](classic.html)
+<img src="docs/mobile.png" width="295" alt="A phone showing the probe, board, meter and large pin controls"> <img src="docs/receipt.png" width="295" alt="Verified student measurement on the local check sheet">
+
+[Balanced bridge preview](docs/bridge.png) · [Engineering notes](ENGINEERING.md) · [Original LED lab](classic.html)
 
 ## What the repair proves
 
@@ -49,27 +65,31 @@ The DC solver independently checks what the circuit would do. It balances curren
 
 ## Reproduce
 
-Run from the repository root. Node 18+ runs the engine checks. Browser scripts use Python 3.10+, Playwright and Chromium. Video generation also needs FFmpeg with libx264.
+Run from the repository root. Use Node 24 LTS for the service and engine checks. Browser scripts use Python 3.10+, Playwright and Chromium. Video generation also needs FFmpeg with libx264.
 
 ```sh
 node test.js
 node verify.js
 node audit.js
+node service_test.js
+node concurrency.js
 python -m pip install playwright
 python -m playwright install chromium
 python bundle.py
 python workbench_test.py
 python instrument_test.py
-python capture.py
 python browser_test.py
-python demo.py
+python lab_test.py
+python parity.py
+python capture.py
+python showcase.py
 ```
 
-Alternatively set CHROME to a compatible Chromium executable. Set AXE to the local path of axe.min.js for optional WCAG rule checks. No runtime dependencies are bundled. The standalone HTML includes the current bench. The original lab remains in the source directory. The two demonstration scripts each replace the same local MP4 output, so run only the one you want.
+Alternatively set CHROME to a compatible Chromium executable. Set AXE to the local path of axe.min.js for optional WCAG rule checks. No runtime dependencies are bundled. The standalone HTML includes the current bench. The original lab remains in the source directory. **showcase.py** generates the connected demo. The older **demo.py** and **classic_demo.py** scripts cover file mode and the original exercise. They each replace the same local MP4 output. See [the test report](BENCHMARK.md) for measurement methods.
 
 ## Demo narrative
 
-The silent 2:24 walkthrough uses 18 captioned captures of actual browser interactions. The video generated by **demo.py** opens with the division, then shows a rejected placement, an alternative valid fix, graph inspection and a real calculated reading. Switch to the divider and ask for the midpoint before probing it. Short the ideal supply in the virtual example and show why the meter refuses a reading. End by making a new fault in the balanced bridge and turning it into a custom challenge.
+The silent **2:32** walkthrough uses 19 captioned sequences of actual browser states. It starts with the division and the missed jumper. Two valid repairs lead to a checked voltage reading. The bridge demonstrates why two distinct nets can measure 0 V apart. An author then creates a fault, saves it, restarts the Node process and shares it. A second browser profile solves it using touch controls. The owner sees one solve and revokes the link. The final caption discloses AI use.
 
 The [Cosmo Hacks requirements](https://cosmohacks.devpost.com/) and [builder guide](https://www.cosmohacks.com/builder-guide.html) call for a public code repository and a judge-accessible 2–3 minute video with the division at the start. Generating the local file leaves hosting and Devpost submission to the entrant.
 
@@ -77,6 +97,6 @@ The [Cosmo Hacks requirements](https://cosmohacks.devpost.com/) and [builder gui
 
 This educational model supports 6–30 split columns, one ideal 0.1–5 V DC source, resistors, jumpers, ideal switches and up to four simplified LEDs, with 16 components total. It does not recognize photos, operate instruments, model transients, simulate high-voltage systems or certify hardware. No classroom outcome or physical measurement is claimed.
 
-4onv selected the idea and name and supplied the logo. OpenAI ChatGPT and Codex assisted ideation and generated the interface, engine, tests, documentation and demo capture scripts. The app uses deterministic local algorithms with no runtime AI. The earlier LED exercise was built during the same event and remains accessible. No earlier hackathon project code was imported. The screenshots show the working app. The SVG artwork and controls were drawn in code for this project.
+4onv selected the idea and name and supplied the logo. OpenAI ChatGPT and Codex assisted ideation and generated the interface, engine, service, tests, documentation and demo capture scripts. The app uses deterministic local algorithms with no runtime AI. The earlier LED exercise was built during the same event and remains accessible. No earlier hackathon project code was imported. The screenshots show the working app. The SVG artwork and controls were drawn in code for this project.
 
 [Official event](https://cosmohacks.devpost.com/) · [Rules](https://cosmohacks.devpost.com/rules) · [Judging](https://www.cosmohacks.com/judging.html)

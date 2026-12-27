@@ -13,7 +13,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as temp:
         p.on('pageerror',lambda e:errors.append(str(e)))
         p.set_default_timeout(3500)
         p.goto(Path(entry).resolve().as_uri())
-        hit=p.tap if touch else p.click
+        action=p.tap if touch else p.click
+        def hit(selector):
+            if selector in ('#open','#runs','#guide','#save') and not p.is_visible(selector):
+                action('#tools')
+            action(selector)
         def pin(s):hit('[data-hole="'+s+'"]')
         def audit():
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth && document.images[0].naturalWidth>0')

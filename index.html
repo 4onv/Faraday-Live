@@ -7,7 +7,7 @@
 </head>
 <body>
 <header><div class="line wrap"><img src="Faraday-Live.png" alt="Faraday-Live">
-<nav aria-label="Workspace"><button id="runs">Replay</button><button id="guide">Field guide</button><button id="open">Import</button><button id="save">Export ↓</button></nav></div></header>
+<button id="tools" class="hand" aria-controls="files" aria-expanded="false">Tools ▾</button><nav id="files" aria-label="Workspace"><button id="runs">Replay</button><button id="guide">Field guide</button><button id="open">Import</button><button id="save">Export ↓</button></nav></div></header>
 <main class="wrap">
 <div class="chooser line">
 <div id="modes" class="keys"><button id="guided">Guided</button><button id="challenge">Challenge</button><button id="free">Design</button></div>
@@ -18,9 +18,15 @@
 <div class="line bar"><div class="row"><span class="lamp"></span><strong id="size"></strong></div>
 <div class="row"><button id="undo">↶ Undo</button><button id="redo">↷ Redo</button><button id="reset">Reset</button></div></div>
 <div id="mat">
-<div class="line trace"><div class="keys"><button id="move">Move</button><button id="probe">Probe</button><button id="sweep" aria-controls="scope">Sweep</button></div><span id="brief" aria-live="polite"></span><button id="zoom">Zoom +</button></div>
+<div class="line trace"><div class="keys"><button id="move">Move</button><button id="probe">Probe</button><button id="sweep" aria-controls="scope">Sweep</button></div><span id="brief" aria-live="polite"></span><button id="center" aria-label="Center on selected contact" hidden>Center</button><button id="zoom">Zoom +</button></div>
 <div id="scroll" tabindex="0" aria-label="Scrollable board"><svg id="board" role="grid" aria-label="Breadboard. Use arrow keys, Enter to select, Escape to cancel."></svg></div>
 <div class="line legend"><span id="supply"></span><span id="readout"></span></div>
+</div>
+<div id="pinPad" class="hand">
+<select id="letter" aria-label="Pin row"></select>
+<select id="column" aria-label="Pin column"></select>
+<button id="contact" class="primary">Pick B1</button>
+<button id="typing" aria-expanded="false" aria-controls="jump">Type</button>
 </div>
 <div class="entry"><div id="hint" role="status"></div><form id="jump"><input id="coord" aria-label="Hole address" placeholder="D8" maxlength="3" autocomplete="off"><button id="jumpBtn">Pick</button></form></div>
 <div id="reason" hidden><div class="line"><span><i></i> COM <b id="black"></b></span><span><i></i> V <b id="red"></b></span></div><p id="why"></p>
@@ -36,7 +42,7 @@
 </div>
 <aside>
 <div id="meter"></div>
-<div class="tabs"><button id="debug">Diagnose</button><button id="measure">Measure</button><button id="build">Parts</button></div>
+<div class="tabs"><button id="debug">Diagnose</button><button id="measure">Measure</button><button id="build">Parts</button><button class="hand" id="fold" aria-expanded="true" aria-controls="panel" aria-label="Collapse inspector">⌃</button></div>
 <article id="panel"></article>
 </aside>
 </div>

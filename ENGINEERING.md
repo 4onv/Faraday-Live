@@ -2,6 +2,8 @@
 
 ## Data flow
 
+When served by **service.js**, the same bench gains **book.js** and **book.css**. The service validates submissions in workers, verifies routes and currents in **assessment.js**, and stores private snapshots, revocable challenge links, distinct solving profiles and lesson progress in SQLite. See [the local protocol and security boundary](LOCAL-LAB.md). Browser-only mode uses the same circuit engine with no server dependency.
+
 The browser controller in **bench.js** validates a draft before accepting a board edit. Updates recompute connectivity and DC readings, invalidate the cached repair list and render the SVG, meter and inspector. Undo and redo use whole-board snapshots, capped at 100 undo entries. Hints and edit counts describe this attempt. They stay outside the downloaded exercise and are not a secure score.
 
 **engine.js** is independent of the DOM. Example exported design with a single 1 kΩ load across 3.3 V:
@@ -18,11 +20,11 @@ The browser controller in **bench.js** validates a draft before accepting a boar
 }
 ```
 
-Each part has two ordered holes. V1 comes first (+, −), followed by unique R, W, S or D identifiers numbered 1–99. D pins are anode then cathode. V and R values use volts and ohms. D and W use zero. S is an ideal switch with 0 for open or 1 for closed. A closed switch merges its strips. Its pins remain labelled for topology comparison. Its independent branch current is not inferred through a zero-resistance loop. A saved reference repeats the part array with matching identities, order and values. Only placements vary. Unknown fields are discarded. Import rejects occupied or out-of-range pins, invalid numbers, invalid references and invalid identifiers. Files are limited to 32 KiB. Validation builds fresh objects before any SVG or HTML interpolation.
+Each part has two ordered holes. V1 comes first (+, −), followed by unique R, W, S or D identifiers numbered 1–99. D pins are anode then cathode. V and R values use volts and ohms. D and W use zero. S is an ideal switch with 0 for open or 1 for closed. A closed switch merges its strips. Its pins remain labelled for topology comparison. Its independent branch current is not inferred through a zero-resistance loop. A saved reference repeats the part array with matching identities, order and values. Only placements vary. Browser imports discard unknown fields. The HTTP service rejects unexpected board or component fields. Import rejects occupied or out-of-range pins, invalid numbers, invalid references and invalid identifiers. Files are limited to 32 KiB. Validation builds fresh objects before any SVG or HTML interpolation.
 
 ## From holes to an electrical graph
 
-Each numbered column contains an A–E strip and a separate F–J strip. A union-find forest merges ideal jumper strips. Component bodies never merge their pins. Physical overlap in the drawing has no electrical effect. Each labelled non-wire terminal belongs to a net. A pair in the reference but separated on the board is an open pair. An unintended merged pair is a bridge. The count measures pair disagreements, which may share a single cause.
+Each numbered column contains an A–E strip and a separate F–J strip. A union-find forest merges ideal jumper strips and closed switches. Resistors, LEDs and open switches keep their pins distinct unless the board joins them. Physical overlap in the drawing has no electrical effect. Each labelled non-wire terminal belongs to a net. A pair in the reference but separated on the board is an open pair. An unintended merged pair is a bridge. The count measures pair disagreements, which may share a single cause.
 
 The acceptance test identifies nets by the multiset of attached terminals. A base-three digit records each resistor or switch identity zero, one or two times, so a resistor can be flipped. Each LED and supply pin has a distinct digit. With one source, four LEDs and eleven resistors, at most 21 digits are needed, inside JavaScript's exact integer range. A match requires the same incident net signatures at every component, allowing swapped resistor ends. Extra wire-only islands are ignored. Component identities still matter even for equal resistor values. For partially broken layouts a local overlap heuristic orients resistor labels for explanations. The displayed mismatches are diagnostic clues, not a unique causal proof.
 

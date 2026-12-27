@@ -60,7 +60,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     shot('01  /  Follow the blue jumper','Green marks a single electrical net. It reaches column 8, one strip short of the anode at E9.')
     p.click('#sweep')
     p.press('#sweepInput','End')
-    shot('What if we raise the supply?','The green line stays flat at every voltage. Amber predicts the working LED response. This is a DC sweep, not a time trace.')
+    shot('What if we raise the supply?','Green stays flat. Amber predicts the working LED response. Each point is a separate steady-state DC solution.')
     p.click('#sweep')
     pin('E9')
     shot('02  /  Occupied contact','E9 already holds the LED. A student can share its strip through another free hole.')
@@ -97,7 +97,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p.click('#runs');p.click('#tryPuzzle')
     shot('15  /  Play the custom fault','Replay validates the reference and a repair path. Students can solve this fault, export their moves and step through them later.')
     p.click('#hint1');p.click('#hint2');repair()
-    shot('Faraday-Live   /   HTML · SVG · JavaScript','AI assisted design, code, testing and this demo. The offline model is for virtual DC exercises only.')
+    shot('Faraday-Live   /   HTML · SVG · JavaScript','ChatGPT and Codex generated the UI, solver, tests and demo scripts. Virtual DC exercises only.')
     assert len(scenes)==18
     browser.close()
     subprocess.run(['ffmpeg','-loglevel','error','-y','-framerate','1/8','-i',folder+'/%02d.png',

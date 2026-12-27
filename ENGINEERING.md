@@ -40,7 +40,7 @@ The source fixes two boundary potentials. A short across the ideal source has no
 I(v) = v / 100000000 + max(0, (v - 1.8) / 20)
 ```
 
-For each of up to 16 LED active sets the solver stamps the corresponding affine branch equations into a nodal system, solves with partial pivoting and rejects inconsistent states. Accepted solutions require internal Kirchhoff residual ≤ 10⁻⁸ A and power disagreement ≤ 10⁻⁷ W. A floating component has no displayed reading. An LED lights above 0.1 mA. The 20 mA LED and 250 mW resistor alerts are illustrative exercise thresholds. This is a deliberately simplified DC model with no breakdown, thermal feedback, tolerances, source impedance, capacitance or physical measurement. A matched graph can still have a warning.
+For each of up to 16 LED active sets the solver stamps the corresponding affine branch equations into a nodal system, solves with partial pivoting and rejects inconsistent states. The state test allows 10⁻¹² V of roundoff at the knee. The meter switches to µA or nA for small signals and suppresses magnitudes below 1 pA. Display resolution does not imply physical accuracy. Accepted solutions require internal Kirchhoff residual ≤ 10⁻⁸ A and power disagreement ≤ 10⁻⁷ W. A floating component has no displayed reading. An LED lights above 0.1 mA. The 20 mA LED and 250 mW resistor alerts are illustrative exercise thresholds. This is a deliberately simplified DC model with no breakdown, thermal feedback, tolerances, source impedance, capacitance or physical measurement. A matched graph can still have a warning.
 
 ## Instrument and replay contracts
 
@@ -61,7 +61,7 @@ Run `node verify.js`. One cloud run on Node 24.24.0 produced the following. Time
 | Seed range 0–199 | 41, 39, 40, 40, 40 boards across lessons 1–5 |
 | Uncompressed two-edit search, same cap | 4,706,905 candidates, 164 completed minimum searches |
 | Empty-strip compression | 522,085 candidates, 200 completed minimum searches |
-| Compressed wall time per board | Median 1.38 ms, p95 10.55 ms, maximum 19.67 ms |
+| Compressed wall time per board | Lower median 0.95 ms, p95 7.14 ms, maximum 19.28 ms |
 | Independent numerical comparisons | 252 cases, max voltage discrepancy 6.38 × 10⁻¹⁰ V, max supply-current discrepancy 6.88 × 10⁻¹³ A |
 
 The independent connectivity oracle explicitly walks a graph of holes and jumper edges. It compares sorted string signatures, validates each step of every returned route and also checks zero-budget fallback. A separate numerical oracle iterates one node at a time, bisecting the nonlinear current balance directly. It shares the model assumptions but uses neither matrix elimination nor LED state enumeration. The 252 cases cover five working references, 120 varied resistor bridges, 120 varied LED loads, six near-threshold or boundary examples and a four-LED branch case. This is numerical cross-checking, not validation against hardware.

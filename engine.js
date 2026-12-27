@@ -28,7 +28,8 @@ const Lab = (() => {
         parts.length <= 16, 'Use 1–16 parts.')
       const ids = new Set(),
         holes = new Set(holeList(b.size))
-      return parts.map((part, i) => {
+      // Array.from visits missing entries in sparse arrays passed by JS callers.
+      return Array.from(parts, (part, i) => {
         const { id, p, v } = part || {}
         require(!(
           i > 0 &&
@@ -48,9 +49,7 @@ const Lab = (() => {
         ids.add(id)
         require(Array.isArray(p) &&
           p.length === 2 &&
-          p.every((x) =>
-            holes.delete(x),
-          ), 'Two different, unoccupied holes are required for each part.')
+          holes.delete(p[0]) && holes.delete(p[1]), 'Two different, unoccupied holes are required for each part.')
         require(Number.isFinite(v) &&
           (id[0] === 'V'
             ? v >= 0.1 && v <= 5
@@ -489,7 +488,7 @@ const Lab = (() => {
       for (const e of edges) {
         if (!live.has(e.a)) continue
         const drop = volts.get(e.a) - volts.get(e.b)
-        if (e.bit && (mask & e.bit ? drop < 1.8 - 1e-9 : drop > 1.8 + 1e-9)) {
+        if (e.bit && (mask & e.bit ? drop < 1.8 - 1e-12 : drop > 1.8 + 1e-12)) {
           valid = false
           break
         }
@@ -572,7 +571,7 @@ const Lab = (() => {
     const base = checkPuzzle(data.start)
     return [
       base,
-      ...data.frames.map((frame) => {
+      ...Array.from(data.frames, (frame) => {
         if (!Array.isArray(frame) || frame.length !== base.parts.length * 2)
           throw Error('Incomplete run frame.')
         const b = structuredClone(base)

@@ -35,6 +35,31 @@ for (const p of [
   b.parts.push(p)
   assert.equal(solve(b).code, 'unsupported')
 }
+// A sparse JS array is different from a JSON array containing nulls.
+// Reject either at the model boundary, before constructing a topology.
+for (const mutate of [
+  (b) => delete b.parts[1],
+  (b) => delete b.parts[1].p[0],
+]) {
+  const bad = clone(load)
+  mutate(bad)
+  assert.equal(solve(bad).code, 'unsupported')
+  assert.equal(solve(bad).amps, undefined)
+}
+assert.throws(
+  () => replay({ kind: 'faraday-run-v1', start: L.lesson(0), frames: Array(1) }),
+  /Incomplete run frame/,
+)
+// Test both sides of the LED knee with a clamped node (no iterative oracle).
+for (const v of [1.8 - 9e-10, 1.8, 1.8 + 9e-10]) {
+  const b = design([['V1', 'A1', 'J6', v], ['D1', 'B1', 'I6']], 6)
+  const diode = solve(b).loads[1]
+  assert.equal(diode.on, v > 1.8)
+  assert(Math.abs(diode.amps - (v / 1e8 + Math.max(0, v - 1.8) / 20)) < 1e-15)
+}
+const reverse = solve(L.lesson(3))
+assert(Math.abs(reverse.amps - 3.3 / (1e8 + 220)) < 1e-15)
+assert(Math.abs(reverse.loads[2].amps + reverse.amps) < 1e-15)
 const toggle = design(
   [
     ['V1', 'A1', 'J6', 5],

@@ -1,6 +1,6 @@
 # Faraday-Live · Verification report
 
-**Scope.** This report covers the virtual DC workbench, beginning with the public revision 3f81cde and including the instrument and replay update. Measurements are from a cloud Linux environment with Node 24.24.0. Reproduce the tables with the scripts in the same revision as this report. Test cases are generated or analytical. No student outcomes, device measurements or performance on a physical phone were collected.
+**Scope.** This report covers the virtual DC workbench, beginning with the public revision 3f81cde through the final keyboard, graph and numerical audit. Measurements are from a cloud Linux environment with Node 24.24.0. Reproduce the tables with the scripts in the same revision as this report. Test cases are generated or analytical. No student outcomes, device measurements or performance on a physical phone were collected.
 
 ## What the audit found
 
@@ -24,6 +24,12 @@ The analytical suite includes the following calculations.
 - Divider output is V × R2 / (R1 + R2). Sixteen value pairs include 10 Ω and 1 MΩ extremes.
 - For N identical parallel LEDs after a series resistor R, the off-state node voltage is V / (1 + RN / 10⁸). Above the knee the solution is (V + RN × 1.8 / 20) / (1 + RN × (1/20 + 10⁻⁸)). The suite checks node voltage and source current for 60 combinations, including four simultaneous LEDs.
 
+## Final regression checks
+
+Separate from the 208 comparisons, `audit.js` tests a diode clamped 0.9 nV below, at and 0.9 nV above 1.8 V. The earlier 1 nV state tolerance accepted the off branch for all three. The solver now allows 1 pV of roundoff and matches the analytic current within 10⁻¹⁵ A in these three examples. The reverse-bias lesson yields 3.3 V / (100 MΩ + 220 Ω) ≈ 33.0 nA at the source and −33.0 nA through D1. These digits describe the simplified model. Sparse part, pin and replay arrays from direct JavaScript callers are rejected before topology construction.
+
+The browser suite checks the distinction between an open wire, 33.0 nA of leakage and a 5.0 µA load. It exercises Undo while measuring, keyboard focus through hint and repair actions, an accessible dialog name, graph fit on narrow screens and automatic panning to a probed net on a 12-net board.
+
 ## Repair search
 
 | Same 200 seeded boards, seeds 0–199 | Candidate assignments tested | Searches certifying minimum edit depth |
@@ -31,7 +37,7 @@ The analytical suite includes the following calculations.
 | Direct enumeration, 60,000-candidate cap | 4,706,905 | 164 |
 | Grouping interchangeable empty strips, same cap | 522,085 | 200 |
 
-The optimized run examined 88.9% fewer candidates. Its median was 1.38 ms, p95 10.55 ms and maximum 19.67 ms in a single run. These are Node timings around the compressed repair function only. There is no separate warm-up. Process load and runtime affect timing. The larger candidate counts for the other algorithm do not establish a measured wall-clock speedup. The search limit applies to each board. Completion on this sample gives no guarantee for unrelated designs.
+The optimized run examined 88.9% fewer candidates. In the final single pass the lower median was 0.95 ms, p95 7.14 ms and maximum 19.28 ms. For each seed in ascending order, `verify.js` times one call to `repairs` with `performance.now()`, then runs the uncompressed search outside that timer. Sorting the 200 durations gives the 100th, 190th and 200th observations reported here. These are Node timings around the compressed repair function only. There is no separate warm-up. Process load and runtime affect timing. The larger candidate counts for the other algorithm do not establish a measured wall-clock speedup. The search limit applies to each board. Completion on this sample gives no guarantee for unrelated designs.
 
 The 200 boards span five lessons (41, 39, 40, 40 and 40 instances). A separate graph checker verifies final connectivity and every intermediate placement, including forced fallback. The additional audit uses 144 generated perturbations on three six-column designs. Four were already equivalent. Of 140 actual faults, 46 admitted a one-move repair. For the other 94, enumeration of every legal single endpoint move excluded a one-step fix and a valid two-step route established the upper bound. These cases may repeat electrical topologies.
 

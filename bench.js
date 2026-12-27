@@ -17,7 +17,22 @@ const {
 const clone = structuredClone
 const fmt = (v, d = 3) =>
   Math.abs(v) < 0.5 * 10 ** -d ? (0).toFixed(d) : v.toFixed(d)
-const ma = (v) => fmt(v * 1000)
+// Measurements enter here in mA. Suppress sub-picoamp roundoff on open paths.
+function currentRange(m) {
+  const mag = Math.abs(m)
+  if (mag >= 1e-9 && mag < 0.001) return [1e6, 'nA']
+  if (mag >= 0.001 && mag < 0.1) return [1e3, 'µA']
+  return [1, 'mA']
+}
+function digits(m, factor) {
+  const scaled = m * factor
+  if (factor === 1) return fmt(m, Math.abs(m) >= 100 ? 1 : 3)
+  return fmt(scaled, Math.abs(scaled) < 1 ? 3 : 1)
+}
+function currentText(m) {
+  const [factor, unit] = currentRange(m)
+  return digits(m, factor) + ' ' + unit
+}
 const col = (p) => +p.slice(1)
 const color = (id) =>
   ({ V: '#ff654b', R: '#e1ac6c', S: '#f4bb45', D: '#9de950' })[id[0]] ||
@@ -219,9 +234,9 @@ function plotSample() {
   const actual = liveCurve?.[sample - 1],
     expected = referenceCurve?.[sample - 1]
   $('sampleV').textContent = fmt(sample / 10, 1) + ' V'
-  $('sampleI').textContent = actual ? fmt(actual.ma) + ' mA' : 'No solution'
+  $('sampleI').textContent = actual ? currentText(actual.ma) : 'No solution'
   $('sampleRef').textContent = expected
-    ? 'Ref ' + fmt(expected.ma) + ' mA'
+    ? 'Ref ' + currentText(expected.ma)
     : 'No reference'
   $('wheel').style.setProperty(
     '--angle',
@@ -251,18 +266,21 @@ function meter() {
       ' · ' +
       (val == null ? '—' : fmt(val) + ' V')
   const old = $('meter').querySelector('.scale div')?.style.width || '0%'
-  const max = probe ? board.parts[0].v : Math.max(10, Math.ceil(val / 10) * 10)
+  const [factor, unit] = probe ? [1, 'V'] : currentRange(val)
+  const max = probe
+    ? board.parts[0].v
+    : Math.max(10, Math.ceil((Math.abs(val) * factor) / 10) * 10)
   $('meter').innerHTML = `<div class="display">
   <div class="line"><small>${probe ? 'RED ' + probe + ' − ' + (black || 'V1−') : 'SOURCE CURRENT'}</small><small>DC ⎓</small></div>
-  <div class="line dialLine"><div class="digits">${val == null ? '— — —' : fmt(val)} <span>${probe ? 'V' : 'mA'}</span></div>
+  <div class="line dialLine"><div class="digits">${val == null ? '— — —' : digits(val, factor)} <span>${unit}</span></div>
   <button id="scopeButton" title="Compare current with reference" aria-expanded="${sweepOn}">${traceChart(false)}<small>DC sweep ${sweepOn ? '−' : '+'}</small></button></div>
   <div class="scale"><div style="width:${old}"></div></div>
-  <div class="line"><small>${dc.error ? 'FAULT' : val == null ? 'FLOAT' : fmt(dc.power * 1000, 2) + ' mW total'}</small><small>|MAX| ${max} ${probe ? 'V' : 'mA'}</small></div></div>`
+  <div class="line"><small>${dc.error ? 'FAULT' : val == null ? 'FLOAT' : fmt(dc.power * 1000, 2) + ' mW total'}</small><small>|MAX| ${max} ${unit}</small></div></div>`
   const fill = $('meter').querySelector('.scale div')
   requestAnimationFrame(
     () =>
       (fill.style.width =
-        Math.min(100, (100 * Math.abs(val || 0)) / max) + '%'),
+        Math.min(100, (100 * factor * Math.abs(val || 0)) / max) + '%'),
   )
   $('scopeButton').onclick = () => toggleScan(true)
   $('scope').hidden = !sweepOn
@@ -335,12 +353,12 @@ function explain() {
     const m = dc.loads[i >> 1]
     if (!m) continue
     const current = (i % 2 ? -1 : 1) * m.amps * 1000
-    if (Math.abs(current) > 1e-7)
+    if (Math.abs(current) >= 1e-9)
       flows.push(
         board.parts[i >> 1].id +
           ' ' +
-          fmt(Math.abs(current), Math.abs(current) < 0.001 ? 6 : 3) +
-          ' mA ' +
+          currentText(Math.abs(current)) +
+          ' ' +
           (current > 0 ? 'out' : 'in'),
       )
   }
@@ -409,15 +427,22 @@ function network() {
 }
 // Incidence graph: one row per component and one vertical bus per net.
 // A filled intersection is an electrical terminal. Crossings have no dots.
-function graphView() {
+// Lay out the graph at the actual inspector width. Keep text and pin sizes
+// constant as the available space changes, scrolling only for dense circuits.
+function drawGraph() {
+  const box = $('incidence')
+  if (!box) return
+  const width = box.clientWidth - 12
   const groups = [...info.groups]
   const h = board.parts.length * 36 + 85
-  const w = Math.max(330, groups.length * 40 + 104)
+  const w = Math.max(width, groups.length * 36 + 96)
   const x = (i) => 92 + ((w - 120) * i) / Math.max(groups.length - 1, 1)
   const y = (i) => 55 + i * 36
   let s = ''
+  let selectedX = null
   groups.forEach(([net], i) => {
     const active = probe && netFor(probe) === net
+    if (active) selectedX = x(i)
     s += `<path d="M${x(i)} 26V${h - 35}" stroke="${active ? '#88f159' : '#73887f'}" stroke-width="${active ? 4 : 1.5}"/>`
     s += txt(x(i), 18, 'N' + (i + 1), active ? '#bcff75' : '#eef6ef', 12)
   })
@@ -434,12 +459,24 @@ function graphView() {
         txt(u, cy + 4, Lab.labels[id[0]][j], '#081712', 11)
     }
   })
-  return `<div class="incidence" tabindex="0"><svg role="img" aria-label="Component terminals on each electrical net, listed below" width="${w}" viewBox="0 0 ${w} ${h - 20}">${s}</svg></div><p>Dots mark pins on each vertical net. A jumper has both ends on one net. Trace a net below.</p>`
+  box.innerHTML = `<svg role="img" aria-label="Component terminals on each electrical net, listed below" width="${w}" viewBox="0 0 ${w} ${h - 20}">${s}</svg>`
+  $('graphScroll').hidden = w <= width
+  if (
+    selectedX != null &&
+    (selectedX < box.scrollLeft + 22 || selectedX > box.scrollLeft + width - 22)
+  )
+    box.scrollLeft = selectedX - width / 2
 }
+let lastPanelWidth = 0
+new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width
+  if (width !== lastPanelWidth) drawGraph()
+  lastPanelWidth = width
+}).observe($('panel'))
 
 function readings() {
   return (
-    `<h2>Electrical graph</h2>${graphView()}<h3>Net voltages</h3><p>Probe any strip relative to V1−. An unreferenced strip reads —.</p>
+    `<h2>Electrical graph</h2><div id="incidence" class="incidence" tabindex="0" role="region" aria-label="Net diagram"></div><p><span id="graphScroll" hidden>Scroll sideways for more nets. </span>Dots mark pins on each vertical net. A jumper has both ends on one net. Trace a net below.</p><h3>Net voltages</h3><p>Probe any strip relative to V1−. An unreferenced strip reads —.</p>
   ${network()}<h3>Branch readings</h3><p>Signed from pin 1 to 2 or A to K.</p>` +
     board.parts
       .map(({ id }, i) => {
@@ -453,12 +490,12 @@ function readings() {
             '</b><p>Switch state is fixed when a reference is set.</p></div>'
           )
         if (!'RD'.includes(id[0])) return ''
-        return `<div class="reading"><b>${id} &nbsp; ${m ? fmt(m.drop) + ' V · ' + ma(m.amps) + ' mA' : '—'}</b><p>${m ? fmt(m.watts * 1000) + ' mW' + (id[0] === 'D' ? (m.amps > 0.0001 ? ' · Lit' : ' · Dark') : '') : 'Unresolved'}</p></div>`
+        return `<div class="reading"><b>${id} &nbsp; ${m ? fmt(m.drop) + ' V · ' + currentText(m.amps * 1000) : '—'}</b><p>${m ? fmt(m.watts * 1000) + ' mW' + (id[0] === 'D' ? (m.amps > 0.0001 ? ' · Lit' : ' · Dark') : '') : 'Unresolved'}</p></div>`
       })
       .join('') +
     (dc.error
       ? ''
-      : `<p>Max. node imbalance ${dc.residual.toExponential(2)} A · LED glow above 0.1 mA. Leakage may round to zero.</p>`)
+      : `<p>Max. node imbalance ${dc.residual.toExponential(2)} A · LED glow above 0.1 mA. Current below 1 pA displays as zero.</p>`)
   )
 }
 const quizzes = [
@@ -569,14 +606,14 @@ function diagnosis() {
     return (
       warning +
       `<h2 class="ok">Connections match</h2><p>${problems.length ? 'The reference has electrical warnings. Review the model before drawing conclusions.' : 'All terminal pairs agree with the reference.'}</p>
-  <p>${attempts} edits · ${hints} hints · ${ma(dc.amps || 0)} mA simulated draw</p>
+  <p>${attempts} edits · ${hints} hints · ${dc.error ? 'DC reading unavailable' : currentText(dc.amps * 1000) + ' simulated draw'}</p>
   <button class="primary wide" id="next">${mode === 'challenge' ? 'New challenge' : mode === 'guided' ? 'Next lesson' : 'Return to design'}</button>${mode === 'guided' ? quiz() : ''}<h3>Verify the result</h3>` +
       network()
     )
   const target = solve({ ...board, parts: board.goal })
   const goalText = target.error
-    ? 'Reference short'
-    : ma(target.amps) + ' mA target'
+    ? 'Reference unavailable'
+    : currentText(target.amps * 1000) + ' target'
   const hidden = mode === 'challenge' && level === 0
   const issue = issues[0]
   const a = occupied()[issue.i],
@@ -606,7 +643,7 @@ function diagnosis() {
   out += `<small>${search.exact ? 'Minimum edits' : 'Limited search'} · ${search.tested.toLocaleString()} tested</small>`
   if (!search.exact)
     out +=
-      '<p>Search stopped at two edits or 60,000 candidates. These verified routes may have shorter alternatives.</p>'
+      '<p>Search stopped at two endpoint edits or 60,000 candidates. The routes work, but a shorter one may exist.</p>'
   out += search.plans
     .map((plan, k) => {
       const changed = clone(board)
@@ -623,7 +660,7 @@ function diagnosis() {
         )
         .filter(Boolean)
       return `<div class="plan"><b>${k + 1} &nbsp; ${plan.map((x) => info.label(x.idx) + ' ' + x.from + ' → ' + x.to).join(' · ')}</b>
-    <p>${term} moves to ${strip(m.to) % 2 ? 'lower' : 'upper'} strip ${destination}${mates.length ? ' with ' + mates.join(', ') : ''}. ${forecast.error ? 'Short in reference' : ma(forecast.amps) + ' mA after repair.'}</p>
+    <p>${term} moves to ${strip(m.to) % 2 ? 'lower' : 'upper'} strip ${destination}${mates.length ? ' with ' + mates.join(', ') : ''}. ${forecast.error ? forecast.error : currentText(forecast.amps * 1000) + ' after repair.'}</p>
     <div class="row"><button data-preview="${k}" aria-label="Trace repair ${k + 1}">Trace</button><button class="${k === 0 ? 'primary' : ''}" data-plan="${k}">Apply ${plan.length} edit${plan.length === 1 ? '' : 's'}</button></div></div>`
     })
     .join('')
@@ -732,6 +769,7 @@ function render(note = '', keep = false) {
             .map((w) => '<p class="signal warn">' + w + '</p>')
             .join('') + readings()
         : diagnosis()
+  drawGraph()
   if (!keep) panel.scrollTop = 0
   $('brief').textContent = dc.error
     ? dc.code === 'short'
@@ -758,12 +796,12 @@ function render(note = '', keep = false) {
           : 'Select a hole to trace its net and read voltage.'),
   )
 }
-function clearPick() {
+function clearPick(destination = 'B1') {
   selected = -1
   probe = ''
   black = ''
-  cursor = 'B1'
-  tool = 'move'
+  cursor = destination
+  tool = tab === 'measure' ? 'probe' : 'move'
   search = null
 }
 function start(b, nextMode, nextTab = 'debug') {
@@ -780,14 +818,14 @@ function start(b, nextMode, nextTab = 'debug') {
   clearPick()
   render()
 }
-function change(next, edits = 1, message = '') {
+function change(next, edits = 1, message = '', destination) {
   const checked = validate(next)
   past.push(board)
   if (past.length > 100) past.shift()
   future = []
   board = checked
   attempts += edits
-  clearPick()
+  clearPick(destination)
   render(message)
 }
 function restore(src, dest) {
@@ -809,9 +847,7 @@ function pick(p) {
     probe = p
     draw()
     meter()
-    if (tab === 'measure')
-      $('panel').querySelector('.incidence').outerHTML =
-        graphView().split('<p>')[0]
+    if (tab === 'measure') drawGraph()
     notice(
       'Probe ' +
         p +
@@ -845,8 +881,7 @@ function pick(p) {
   else {
     const next = clone(board)
     next.parts[selected >> 1].p[selected % 2] = p
-    change(next)
-    cursor = p
+    change(next, 1, '', p)
   }
 }
 $('jump').onsubmit = (e) => {
@@ -1163,6 +1198,15 @@ for (const id of ['move', 'probe'])
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('button')
   if (!btn) return
+  // Inspector content is rebuilt after edits. Retain keyboard context without
+  // scrolling touch users away from the circuit they just changed.
+  function focusPanel(selector) {
+    if (e.detail !== 0) return
+    const next = $('panel').querySelector(selector)
+    if (!next) return
+    if (next.tagName !== 'BUTTON') next.tabIndex = -1
+    next.focus()
+  }
   const { edit: part, net, plan } = btn.dataset
   if (btn.dataset.answer != null) {
     const correct = +btn.dataset.answer === quizzes[index][2]
@@ -1188,14 +1232,16 @@ document.addEventListener('click', (e) => {
     selected = -1
     probe = occupied()[+net]
     render('', true)
-    $('mat').scrollIntoView({ block: 'nearest' })
+    if (e.detail) $('mat').scrollIntoView({ block: 'nearest' })
+    else focusPanel('[data-net="' + net + '"]')
   }
   if (plan != null) {
     const steps = search.plans[+plan],
       next = clone(board)
     steps.forEach((m) => (next.parts[m.idx >> 1].p[m.idx % 2] = m.to))
     change(next, steps.length)
-    $('mat').scrollIntoView({ block: 'nearest' })
+    if (e.detail) $('mat').scrollIntoView({ block: 'nearest' })
+    else focusPanel('h2')
   }
   switch (btn.id) {
     case 'add':
@@ -1214,19 +1260,22 @@ document.addEventListener('click', (e) => {
       if (dc.error)
         return dialog(
           'Reference blocked',
-          '<p>Resolve the supply short before saving a reference.</p>',
+          '<p>' + dc.error + ' Resolve this before saving a reference.</p>',
         )
       tab = 'debug'
       change({ ...board, goal: clone(board.parts) }, 0)
+      focusPanel('h2')
       break
     case 'unlock':
       change({ ...board, goal: null }, 0)
+      focusPanel('#capture')
       break
     case 'hint1':
     case 'hint2':
       level++
       hints++
       render()
+      focusPanel(level === 1 ? '#hint2' : '[data-preview]')
       break
     case 'next':
       if (mode === 'guided') guided((index + 1) % lessons.length)
@@ -1235,6 +1284,7 @@ document.addEventListener('click', (e) => {
         tab = 'build'
         change({ ...board, goal: null }, 0)
       }
+      focusPanel('h2')
       break
   }
 })

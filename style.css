@@ -1,0 +1,48 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f2;color:#171e21;font:15px/1.5 system-ui,sans-serif}
+header{background:white;border-bottom:1px solid #dfe1dc}
+header div,main{max-width:1140px;width:93%;margin:auto}
+header div,.heading,.toolbar,.editor,#wires,.pair,.check{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header img{width:164px;margin:8px 0}
+button,select{font:600 14px system-ui;cursor:pointer;border:1px solid #d9ddd8;border-radius:10px;padding:11px 15px;background:white;color:inherit}
+button:hover,select:hover{border-color:#7e9085}
+button:disabled{opacity:.45;cursor:default}
+.heading{margin:29px 0 21px}
+small,label{font:700 12px ui-monospace,monospace;letter-spacing:1px;color:#53605b}
+h1,h2{letter-spacing:-.05em;line-height:1.12;margin:6px 0 0}
+h1{font-size:clamp(34px,4vw,48px)}
+h2{font-size:28px;margin:14px 0}
+label select{display:block;margin-top:7px;min-width:245px}
+.layout{display:grid;grid-template-columns:1.84fr 1fr;gap:20px}
+section,dialog{border:1px solid #dfe3db;border-radius:20px;background:white;padding:23px}
+.stage{background:#151d20;color:white;overflow:hidden;padding:0;display:flex;flex-direction:column}
+.toolbar,#hint{padding:14px 20px}
+.toolbar button{background:#243034;border:1px solid #374548;padding:8px 11px;margin-left:6px;font-size:13px}
+.canvas{background:radial-gradient(#354143 1px,transparent 1px) 0 0/15px 15px;display:grid;place-items:center;flex:1}
+svg{width:100%;display:block}
+#board{max-width:625px;touch-action:manipulation}
+[data-pin]{cursor:pointer}
+[data-pin]:hover .hit,[data-pin]:focus .hit{stroke:#007d71;stroke-width:2}
+#hint{background:#243033;color:#dcf9ad;font-size:14px;min-height:52px}
+aside{display:grid;gap:16px;grid-template-rows:auto 1fr}
+p{color:#515e61;margin:10px 0 18px}
+#fix{background:#adf745;border:none;width:100%;padding:14px;color:#122105;font-size:15px}
+#fix:hover{background:#99e133}
+.badge{display:inline-block;background:#ffebdd;color:#9f390a;border-radius:7px;padding:4px 8px;font:bold 12px monospace;margin-left:9px}
+.good{color:#14704d;background:#dff8e8}
+.check{font-size:14px;padding:11px 0;border-top:1px solid #e8ebe6}
+.check span{font:600 13px monospace;color:#50605f}
+#graph{margin:12px 0}
+.editor{margin:20px 0}
+.editor p{margin:5px 0 0;font-size:14px;max-width:335px}
+.pair{gap:6px}
+.pair i{height:11px;width:11px;border-radius:50%}
+.pair select{padding:8px 4px;font:600 14px monospace}
+footer{font-size:12px;color:#5b6766;margin:20px 0 40px}
+dialog{max-width:min(500px,94%);color:inherit}
+dialog::backdrop{background:#0d161acc}
+@media(max-width:1020px){.editor{display:block}.editor p{max-width:none}#wires{margin-top:12px;flex-wrap:wrap}.layout{grid-template-columns:1.45fr 1fr;gap:12px}section{padding:16px}}
+@media(max-width:790px){.layout{display:block}aside{margin-top:12px;gap:12px;grid-template-rows:auto}.heading{margin:18px 0;flex-wrap:wrap}.toolbar{font-size:14px;padding:12px;gap:2px}.toolbar button{padding:7px}.editor{margin:12px 0}header img{width:135px}#hint{padding:10px 14px}label, label select{width:100%}#graph{max-width:360px;margin:auto}#wires{display:grid;grid-template-columns:1fr}.pair select{flex:1;padding:10px}h2{font-size:25px}}
+#report .badge{margin:0 0 0 0}
+.diagnosis small{display:inline-block;margin-right:12px}
+#report{display:inline}

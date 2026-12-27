@@ -736,3 +736,341 @@ a {
     }
   }
 }
+/* Measurement deck */
+#mat {
+  background:
+    linear-gradient(#21373073 1px, transparent 1px),
+    linear-gradient(90deg, #21373073 1px, transparent 1px), #142522;
+  background-size: 20px 20px;
+}
+#meter {
+  background: linear-gradient(120deg, #41534b, #293c35 50%, #23332e);
+  position: relative;
+}
+#meter:before,
+#meter:after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: linear-gradient(45deg, #82948b 38%, #333d38 39% 57%, #a6b2ac 58%);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px #111;
+  top: 5px;
+  left: 5px;
+}
+#meter:after {
+  inset: auto 5px 5px auto;
+}
+.display {
+  background: linear-gradient(164deg, #ffffff09, #ffffff00 53%), #091b17;
+  border: 2px solid #0b1311;
+  padding: 13px;
+}
+.display .digits {
+  font-size: clamp(31px, 3.2vw, 44px);
+  text-shadow: 0 0 10px #acff4a30;
+}
+.dialLine {
+  margin-top: 5px;
+  gap: 3px;
+}
+#scopeButton {
+  background: #132d27;
+  color: #c5ff84;
+  box-shadow: none;
+  border: 1px solid #43584e;
+  padding: 3px;
+  width: 32%;
+  min-width: 74px;
+}
+#scopeButton:hover {
+  border-color: #b7ff69;
+}
+#scopeButton small {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+.chart {
+  background-color: #0d211b;
+  background-image:
+    linear-gradient(#34534666 1px, transparent 1px),
+    linear-gradient(90deg, #34534666 1px, transparent 1px);
+  background-size: 10% 25%;
+  width: 100%;
+  display: block;
+}
+#scope,
+#reason {
+  background: #1d302b;
+  padding: 14px 20px;
+  border-top: 1px solid #495b52;
+  box-shadow: inset 0 3px 6px #0d1d1b50;
+}
+#scope small {
+  color: #d3dfd9;
+  font-size: 11px;
+}
+#scope #sampleRef {
+  color: #ffbf8a;
+}
+#scope p,
+#reason p {
+  font-size: 13px;
+  color: #ebf2e8;
+}
+#reason p {
+  margin: 8px 0 10px;
+}
+#reason .line {
+  font: 600 13px var(--mono);
+  justify-content: flex-start;
+  gap: 25px;
+}
+#reason i {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 4px solid #0a1110;
+  border-radius: 50%;
+  background: #020706;
+  box-shadow:
+    0 0 0 2px #697670,
+    inset 1px 1px 3px #000;
+  vertical-align: middle;
+  margin: 2px;
+}
+#reason span + span i {
+  border-color: #fa6549;
+}
+#reason b {
+  color: #ceff92;
+}
+.sweepLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24%;
+  gap: 12px;
+  margin: 10px auto 0;
+  align-items: center;
+}
+#plot {
+  padding: 6px;
+  background: #0d211b;
+  border: 1px solid #536c61;
+  border-radius: 6px;
+}
+.dial {
+  display: grid;
+  text-align: center;
+  gap: 4px;
+  justify-items: center;
+  font: 600 14px var(--mono);
+  color: #c3ff70;
+}
+.dial strong {
+  font-size: 13px;
+  color: #f2f7ed;
+}
+#wheel {
+  width: clamp(54px, 6vw, 94px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #43534d 40%, #283530 53%, transparent 54%),
+    repeating-conic-gradient(#091311 0deg 4deg, #66776e 5deg 8deg);
+  border: 4px solid #19231f;
+  box-shadow:
+    0 2px 0 #708077,
+    0 4px 7px #0d1814;
+  transform: rotate(var(--angle));
+  transition: transform 0.12s;
+  display: flex;
+  justify-content: center;
+}
+#wheel:before {
+  content: '';
+  width: 4px;
+  height: 29%;
+  background: #c1ff69;
+  box-shadow: 0 0 4px #173220;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.controls input {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  accent-color: #bfff63;
+  cursor: pointer;
+}
+.controls button {
+  font-size: 20px;
+  min-width: 42px;
+}
+@media (max-width: 800px) {
+  header .wrap {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+  }
+  header img {
+    width: 122px;
+  }
+  nav {
+    flex: 1;
+    justify-content: end;
+  }
+  #reason,
+  #scope {
+    padding: 12px;
+  }
+  #scopeButton {
+    max-width: 115px;
+  }
+  .digits {
+    white-space: nowrap;
+  }
+  .dial {
+    font-size: 12px;
+  }
+  .dial strong {
+    font-size: 11px;
+  }
+  #scope small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 490px) {
+  header .wrap {
+    display: grid;
+    grid-template-columns: 1fr 1.65fr;
+  }
+  header img {
+    width: 100%;
+    max-width: 130px;
+  }
+  nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    padding: 5px 0;
+  }
+  nav button {
+    padding: 4px;
+    min-height: 31px;
+    font-size: 12px;
+  }
+  .trace {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  #brief {
+    grid-column: 1/-1;
+    grid-row: 2;
+    max-width: none;
+    text-align: center;
+  }
+  .trace .keys button {
+    min-height: 40px;
+  }
+  #meter .display {
+    padding: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #wheel {
+    transition: none;
+  }
+}
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #30433e;
+  border-bottom: 1px solid #142522;
+  gap: 5px;
+}
+#hint {
+  border: 0;
+}
+#jump {
+  display: flex;
+  padding: 5px 12px 5px 0;
+  gap: 6px;
+  align-items: center;
+}
+#jump > * {
+  margin: 0;
+  font: 600 14px var(--mono);
+  height: 39px;
+}
+#coord {
+  width: 59px;
+  text-transform: uppercase;
+  background: #10221d;
+  color: #d0ff84;
+  border-color: #597064;
+  text-align: center;
+  padding: 5px;
+}
+#coord::placeholder {
+  color: #b4c5b4;
+}
+#wheel {
+  cursor: ns-resize;
+  touch-action: none;
+}
+@media (max-width: 490px) {
+  #hint {
+    padding: 9px;
+    font-size: 12px;
+  }
+  #jump {
+    gap: 3px;
+    padding-right: 5px;
+  }
+  #coord {
+    width: 45px;
+    font-size: 16px;
+  }
+  #jump button {
+    min-width: 42px;
+  }
+}
+.display small,
+#scope small,
+#sampleRef {
+  text-transform: none;
+  letter-spacing: 0.035em;
+}
+#scope .chart {
+  animation: trace 0.22s ease-out;
+}
+@media (min-width: 801px) {
+  .instrument:has(#scope:not([hidden])) article {
+    max-height: 790px;
+  }
+  .instrument:has(#reason:not([hidden])) article {
+    max-height: 670px;
+  }
+}
+@media (max-width: 420px) {
+  .display .digits {
+    font-size: 28px;
+  }
+  #scope .line small {
+    font-size: 9px;
+  }
+  #reason .line {
+    gap: 12px;
+  }
+  #scope .sweepLayout {
+    grid-template-columns: minmax(0, 1fr) 29%;
+  }
+}
+
+article small {text-transform:none}

@@ -18,13 +18,13 @@ The browser controller in **bench.js** validates a draft before accepting a boar
 }
 ```
 
-Each part has two ordered holes. V1 comes first (+, −), followed by unique R, W or D identifiers numbered 1–99. D pins are anode then cathode. V and R values use volts and ohms. D and W use zero. A saved reference repeats the part array with matching identities, order and values. Only placements vary. Unknown fields are discarded. Import rejects occupied or out-of-range pins, invalid numbers, invalid references and invalid identifiers. Files are limited to 32 KiB. Validation builds fresh objects before any SVG or HTML interpolation.
+Each part has two ordered holes. V1 comes first (+, −), followed by unique R, W, S or D identifiers numbered 1–99. D pins are anode then cathode. V and R values use volts and ohms. D and W use zero. S is an ideal switch with 0 for open or 1 for closed. A closed switch merges its strips. Its pins remain labelled for topology comparison. Its independent branch current is not inferred through a zero-resistance loop. A saved reference repeats the part array with matching identities, order and values. Only placements vary. Unknown fields are discarded. Import rejects occupied or out-of-range pins, invalid numbers, invalid references and invalid identifiers. Files are limited to 32 KiB. Validation builds fresh objects before any SVG or HTML interpolation.
 
 ## From holes to an electrical graph
 
 Each numbered column contains an A–E strip and a separate F–J strip. A union-find forest merges ideal jumper strips. Component bodies never merge their pins. Physical overlap in the drawing has no electrical effect. Each labelled non-wire terminal belongs to a net. A pair in the reference but separated on the board is an open pair. An unintended merged pair is a bridge. The count measures pair disagreements, which may share a single cause.
 
-The acceptance test identifies nets by the multiset of attached terminals. A base-three digit records each resistor identity zero, one or two times, so a resistor can be flipped. Each LED and supply pin has a distinct digit. With one source, four LEDs and eleven resistors, at most 21 digits are needed, inside JavaScript's exact integer range. A match requires the same incident net signatures at every component, allowing swapped resistor ends. Extra wire-only islands are ignored. Component identities still matter even for equal resistor values. For partially broken layouts a local overlap heuristic orients resistor labels for explanations. The displayed mismatches are diagnostic clues, not a unique causal proof.
+The acceptance test identifies nets by the multiset of attached terminals. A base-three digit records each resistor or switch identity zero, one or two times, so a resistor can be flipped. Each LED and supply pin has a distinct digit. With one source, four LEDs and eleven resistors, at most 21 digits are needed, inside JavaScript's exact integer range. A match requires the same incident net signatures at every component, allowing swapped resistor ends. Extra wire-only islands are ignored. Component identities still matter even for equal resistor values. For partially broken layouts a local overlap heuristic orients resistor labels for explanations. The displayed mismatches are diagnostic clues, not a unique causal proof.
 
 ## Ranked repairs
 
@@ -42,7 +42,17 @@ I(v) = v / 100000000 + max(0, (v - 1.8) / 20)
 
 For each of up to 16 LED active sets the solver stamps the corresponding affine branch equations into a nodal system, solves with partial pivoting and rejects inconsistent states. Accepted solutions require internal Kirchhoff residual ≤ 10⁻⁸ A and power disagreement ≤ 10⁻⁷ W. A floating component has no displayed reading. An LED lights above 0.1 mA. The 20 mA LED and 250 mW resistor alerts are illustrative exercise thresholds. This is a deliberately simplified DC model with no breakdown, thermal feedback, tolerances, source impedance, capacitance or physical measurement. A matched graph can still have a warning.
 
+## Instrument and replay contracts
+
+The public solver validates all inputs. Additional supplies, mutually inconsistent sources and out-of-model components are rejected. Floating networks are excluded before elimination. A pivot below 10⁻¹⁴ produces an error instead of a voltage. An out-of-bounds potential invalidates the candidate conduction state. Shorted ideal terminals, unsupported configurations and unstable numerical results have no displayed current. Switch positions are immutable for an active exercise.
+
+Sweep uses the same circuit at 50 independent supply values. The large graph cursor follows the hypothetical setting. The small display stays at the nearest live-supply sample. Neither changes the board. COM pins a resolved node. Signed readings use the red probe minus COM. Direct net readings in the inspector always use V1−.
+
+A faraday-run-v1 packet carries start (a v2 board with reference) and frames (up to 100 ordered arrays of pin addresses). The parser validates every placement against fixed parts and values before switching sessions. A puzzle is a packet with no frames. A run may be incomplete and each frame may include multiple moves. Attempts are local practice, not authenticated scores. A valid starting puzzle needs a mismatched topology, solvable reference with no floating nets, at least 0.1 µA of load, no LED over 20 mA or resistor over 250 mW, and a checked repair route. Unrestricted board exports remain available for open and otherwise unusual exercises.
+
 ## Reproducible evidence
+
+See [the second-pass verification report](BENCHMARK.md) for separate analytical and minimum-distance tests.
 
 Run `node verify.js`. One cloud run on Node 24.24.0 produced the following. Times vary by machine and load.
 
@@ -51,7 +61,7 @@ Run `node verify.js`. One cloud run on Node 24.24.0 produced the following. Time
 | Seed range 0–199 | 41, 39, 40, 40, 40 boards across lessons 1–5 |
 | Uncompressed two-edit search, same cap | 4,706,905 candidates, 164 completed minimum searches |
 | Empty-strip compression | 522,085 candidates, 200 completed minimum searches |
-| Compressed wall time per board | Median 0.97 ms, p95 5.36 ms, maximum 12.95 ms |
+| Compressed wall time per board | Median 1.38 ms, p95 10.55 ms, maximum 19.67 ms |
 | Independent numerical comparisons | 252 cases, max voltage discrepancy 6.38 × 10⁻¹⁰ V, max supply-current discrepancy 6.88 × 10⁻¹³ A |
 
 The independent connectivity oracle explicitly walks a graph of holes and jumper edges. It compares sorted string signatures, validates each step of every returned route and also checks zero-budget fallback. A separate numerical oracle iterates one node at a time, bisecting the nonlinear current balance directly. It shares the model assumptions but uses neither matrix elimination nor LED state enumeration. The 252 cases cover five working references, 120 varied resistor bridges, 120 varied LED loads, six near-threshold or boundary examples and a four-LED branch case. This is numerical cross-checking, not validation against hardware.

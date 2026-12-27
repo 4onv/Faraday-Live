@@ -7,7 +7,7 @@
 </head>
 <body>
 <header><div class="line wrap"><img src="Faraday-Live.png" alt="Faraday-Live">
-<nav aria-label="Workspace"><button id="guide">Field guide</button><button id="open">Import</button><button id="save">Export ↓</button></nav></div></header>
+<nav aria-label="Workspace"><button id="runs">Replay</button><button id="guide">Field guide</button><button id="open">Import</button><button id="save">Export ↓</button></nav></div></header>
 <main class="wrap">
 <div class="chooser line">
 <div id="modes" class="keys"><button id="guided">Guided</button><button id="challenge">Challenge</button><button id="free">Design</button></div>
@@ -18,11 +18,20 @@
 <div class="line bar"><div class="row"><span class="lamp"></span><strong id="size"></strong></div>
 <div class="row"><button id="undo">↶ Undo</button><button id="redo">↷ Redo</button><button id="reset">Reset</button></div></div>
 <div id="mat">
-<div class="line trace"><div class="keys"><button id="move">Move</button><button id="probe">Probe</button></div><span id="brief" aria-live="polite"></span><button id="zoom">Zoom +</button></div>
+<div class="line trace"><div class="keys"><button id="move">Move</button><button id="probe">Probe</button><button id="sweep" aria-controls="scope">Sweep</button></div><span id="brief" aria-live="polite"></span><button id="zoom">Zoom +</button></div>
 <div id="scroll" tabindex="0" aria-label="Scrollable board"><svg id="board" role="grid" aria-label="Breadboard. Use arrow keys, Enter to select, Escape to cancel."></svg></div>
 <div class="line legend"><span id="supply"></span><span id="readout"></span></div>
 </div>
-<div id="hint" role="status"></div>
+<div class="entry"><div id="hint" role="status"></div><form id="jump"><input id="coord" aria-label="Hole address" placeholder="D8" maxlength="3" autocomplete="off"><button id="jumpBtn">Pick</button></form></div>
+<div id="reason" hidden><div class="line"><span><i></i> COM <b id="black"></b></span><span><i></i> V <b id="red"></b></span></div><p id="why"></p>
+<div class="row"><button id="hold">Pin as COM</button><button id="ground">Use V1−</button></div></div>
+<div id="scope" hidden>
+<div class="line"><small>I / V &nbsp; · &nbsp; 50 DC POINTS</small><small id="sampleRef"></small></div>
+<div class="sweepLayout"><div><div id="plot"></div><div class="line"><small>0.1 V</small><small>Supply</small><small>5 V</small></div></div>
+<div class="dial"><div id="wheel" title="Drag up or down to change the test voltage" aria-hidden="true"></div><b id="sampleV"></b><strong id="sampleI"></strong></div></div>
+<div class="controls"><button id="less" aria-label="Decrease test voltage">−</button><input id="sweepInput" aria-label="Test supply voltage" type="range" min="1" max="50" step="1"><button id="more" aria-label="Increase test voltage">+</button></div>
+<p>What-if sweep · Green shows this circuit. Amber shows the reference. The live supply stays fixed.</p>
+</div>
 <div id="rack" aria-label="Component list"></div>
 </div>
 <aside>

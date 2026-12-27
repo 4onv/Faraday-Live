@@ -1,3 +1,7 @@
 Faraday-Live.html
 Faraday-Live-demo.mp4
 __pycache__/
+
+sweep-[0-9]*.png
+probe-[0-9]*.png
+bridge-[0-9]*.png

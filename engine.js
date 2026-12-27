@@ -5,7 +5,13 @@ const Lab = (() => {
   const address = (s, i) => rows[5 * (s % 2) + i] + (1 + (s >> 1))
   const holeList = (n) =>
     Array.from({ length: n * 10 }, (_, i) => address(Math.floor(i / 5), i % 5))
-  const labels = { V: ['+', '−'], D: ['A', 'K'], R: ['1', '2'], W: ['1', '2'] }
+  const labels = {
+    S: ['1', '2'],
+    V: ['+', '−'],
+    D: ['A', 'K'],
+    R: ['1', '2'],
+    W: ['1', '2'],
+  }
   const name = (part, k) => part.id + '.' + labels[part.id[0]][k]
   const pins = (parts) => parts.flatMap((p) => p.p)
   function validate(b) {
@@ -24,9 +30,21 @@ const Lab = (() => {
         holes = new Set(holeList(b.size))
       return parts.map((part, i) => {
         const { id, p, v } = part || {}
+        require(!(
+          i > 0 &&
+          typeof id === 'string' &&
+          id.startsWith('V')
+        ), 'Only V1 is supported. Remove all additional supplies.')
+        require(!(
+          id?.[0] === 'S' &&
+          v !== 0 &&
+          v !== 1
+        ), 'Switch state must be 0 (open) or 1 (closed).')
         require(typeof id === 'string' &&
-          (i === 0 ? id === 'V1' : /^[RDW][1-9][0-9]?$/.test(id)) &&
-          !ids.has(id), 'Start with V1 and use unique R, D or W identifiers.')
+          (i === 0 ? id === 'V1' : /^[RDWS][1-9][0-9]?$/.test(id)) &&
+          !ids.has(
+            id,
+          ), 'Start with V1 and use unique R, D, W or S identifiers.')
         ids.add(id)
         require(Array.isArray(p) &&
           p.length === 2 &&
@@ -36,10 +54,12 @@ const Lab = (() => {
         require(Number.isFinite(v) &&
           (id[0] === 'V'
             ? v >= 0.1 && v <= 5
-            : id[0] === 'R'
-              ? v >= 10 && v <= 1e6
-              : v ===
-                0), 'Supply range 0.1–5 V, resistance 10–1,000,000 Ω. Wire and LED values must be zero.')
+            : id[0] === 'S'
+              ? true
+              : id[0] === 'R'
+                ? v >= 10 && v <= 1e6
+                : v ===
+                  0), 'Supply range 0.1–5 V, resistance 10–1,000,000 Ω. Wire and LED values must be zero.')
         return { id, p: [...p], v }
       })
     }
@@ -139,9 +159,11 @@ const Lab = (() => {
   function topology(parts) {
     const terminals = [],
       wires = []
-    parts.forEach((x, i) =>
-      (x.id[0] === 'W' ? wires : terminals).push(2 * i, 2 * i + 1),
-    )
+    parts.forEach((x, i) => {
+      if (x.id[0] !== 'W') terminals.push(2 * i, 2 * i + 1)
+      if (x.id[0] === 'W' || (x.id[0] === 'S' && x.v === 1))
+        wires.push(2 * i, 2 * i + 1)
+    })
     const parent = new Int8Array(60)
     function root(i) {
       while (parent[i] !== i) i = parent[i]
@@ -162,7 +184,7 @@ const Lab = (() => {
     const digits = []
     let next = 1
     for (const i of terminals) {
-      if (i % 2 && parts[i >> 1].id[0] === 'R') digits[i] = digits[i - 1]
+      if (i % 2 && 'RS'.includes(parts[i >> 1].id[0])) digits[i] = digits[i - 1]
       else {
         digits[i] = next
         next *= 3
@@ -186,7 +208,7 @@ const Lab = (() => {
         const c = expected[target[i]],
           d = expected[target[i + 1]]
         if (a === c && b === d) continue
-        if (parts[i >> 1].id[0] === 'R' && a === d && b === c) continue
+        if ('RS'.includes(parts[i >> 1].id[0]) && a === d && b === c) continue
         return false
       }
       return true
@@ -195,7 +217,7 @@ const Lab = (() => {
   // Display a partially broken circuit with the best local orientation
   // for each resistor. The acceptance check above is order independent.
   function orient(parts, terminals, net, target) {
-    const key = (i) => (parts[i >> 1].id[0] === 'R' ? i & ~1 : i)
+    const key = (i) => ('RS'.includes(parts[i >> 1].id[0]) ? i & ~1 : i)
     function overlap(i, j) {
       let count = 0
       for (const k of terminals)
@@ -205,7 +227,7 @@ const Lab = (() => {
       return count
     }
     for (const i of terminals)
-      if (!(i % 2) && parts[i >> 1].id[0] === 'R') {
+      if (!(i % 2) && 'RS'.includes(parts[i >> 1].id[0])) {
         if (
           overlap(i, i + 1) + overlap(i + 1, i) >
           overlap(i, i) + overlap(i + 1, i + 1)
@@ -214,6 +236,9 @@ const Lab = (() => {
       }
   }
   function inspect(b) {
+    return analyzeTopology(validate(b))
+  }
+  function analyzeTopology(b) {
     const { terminals, nets } = topology(b.parts)
     const net = nets(pins(b.parts).map(strip))
     const target = b.goal ? nets(pins(b.goal).map(strip)) : null
@@ -245,7 +270,10 @@ const Lab = (() => {
   // Enumerate endpoint edits in breadth-first order. Holes on one strip
   // are equivalent for connectivity, so choose a nearby free representative.
   function repairs(b, budget = 60000, compress = true) {
-    const info = inspect(b),
+    b = validate(b)
+    if (b.goal && operatingPoint({ ...b, parts: b.goal }).error)
+      throw Error('Reference cannot be solved.')
+    const info = analyzeTopology(b),
       { terminals, nets } = topology(b.parts)
     let tested = 0
     const result = (plans, exact) => ({ plans, exact, tested })
@@ -376,10 +404,22 @@ const Lab = (() => {
     }
     return a.map((r) => r[n])
   }
-  function solve(b) {
-    const { net, groups } = inspect(b)
+  function solve(input) {
+    let b
+    try {
+      b = validate(input)
+    } catch (error) {
+      return { error: error.message, code: 'unsupported' }
+    }
+    return operatingPoint(b)
+  }
+  function operatingPoint(b) {
+    const { net, groups } = analyzeTopology(b)
     if (net[0] === net[1])
-      return { error: 'Supply short. The ideal source has no finite solution.' }
+      return {
+        code: 'short',
+        error: 'Supply short. The ideal source has no finite solution.',
+      }
     const supply = b.parts[0].v
     let leds = 0
     const edges = []
@@ -426,7 +466,21 @@ const Lab = (() => {
           else matrix[k][j] -= e.g
         }
       }
-      const solution = eliminate(matrix)
+      let solution
+      try {
+        solution = eliminate(matrix)
+      } catch {
+        return {
+          error: 'Singular nodal system. No stable reading.',
+          code: 'singular',
+        }
+      }
+      if (
+        solution.some(
+          (v) => !Number.isFinite(v) || v < -1e-7 || v > supply + 1e-7,
+        )
+      )
+        continue
       unknown.forEach((k, i) => volts.set(k, solution[i]))
       const loads = [],
         balance = new Map([...live].map((k) => [k, 0]))
@@ -465,6 +519,67 @@ const Lab = (() => {
       return { volts, amps, power, loads, residual, floating }
     }
     return { error: 'No consistent LED state.' }
+  }
+  // Re-solve a family of static operating points without modifying the board.
+  function sweep(input) {
+    const b = validate(input)
+    const rows = []
+    for (let tick = 1; tick <= 50; tick++) {
+      b.parts[0].v = tick / 10
+      const result = operatingPoint(b)
+      if (result.error) return { error: result.error }
+      rows.push({ v: tick / 10, ma: result.amps * 1000 })
+    }
+    return { rows }
+  }
+
+  function checkPuzzle(input) {
+    const b = validate(input)
+    if (!b.goal) throw Error('Set a working reference first.')
+    const goal = operatingPoint({ ...b, parts: b.goal })
+    if (goal.error) throw Error('The reference has no DC solution.')
+    if (goal.floating.length)
+      throw Error('Connect all floating reference nets.')
+    if (goal.amps < 1e-7)
+      throw Error('The reference needs a conducting load of at least 0.1 µA.')
+    if (
+      goal.loads.some(
+        (m, i) =>
+          m && (b.parts[i].id[0] === 'D' ? m.amps > 0.02 : m.watts > 0.25),
+      )
+    )
+      throw Error('Reference exceeds exercise current or power limits.')
+    if (!inspect(b).issues.length)
+      throw Error('Move a lead to introduce a fault before making a challenge.')
+    const result = repairs(b)
+    const test = structuredClone(b)
+    for (const m of result.plans[0]) {
+      if (pins(test.parts).includes(m.to)) throw Error('Blocked repair route.')
+      test.parts[m.idx >> 1].p[m.idx % 2] = m.to
+    }
+    if (inspect(test).issues.length || operatingPoint(test).error)
+      throw Error('No verified repair route.')
+    return b
+  }
+  // A run contains only endpoint placements. No commands or imported HTML.
+  function replay(data) {
+    if (
+      data?.kind !== 'faraday-run-v1' ||
+      !Array.isArray(data.frames) ||
+      data.frames.length > 100
+    )
+      throw Error('Invalid run. Use up to 100 frames.')
+    const base = checkPuzzle(data.start)
+    return [
+      base,
+      ...data.frames.map((frame) => {
+        if (!Array.isArray(frame) || frame.length !== base.parts.length * 2)
+          throw Error('Incomplete run frame.')
+        const b = structuredClone(base)
+        b.parts.forEach((p, i) => (p.p = frame.slice(i * 2, i * 2 + 2)))
+        return validate(b)
+      }),
+    ]
   }
   function challenge(seed) {
     let x = (seed ^ 0x73845a31) >>> 0
@@ -510,6 +625,9 @@ const Lab = (() => {
     inspect,
     repairs,
     solve,
+    sweep,
+    checkPuzzle,
+    replay,
     challenge,
   }
 })()

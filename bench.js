@@ -20,7 +20,7 @@ const fmt = (v, d = 3) =>
 const ma = (v) => fmt(v * 1000)
 const col = (p) => +p.slice(1)
 const color = (id) =>
-  ({ V: '#ff654b', R: '#e1ac6c', D: '#9de950' })[id[0]] ||
+  ({ V: '#ff654b', R: '#e1ac6c', S: '#f4bb45', D: '#9de950' })[id[0]] ||
   ['#ff6948', '#2997fc', '#b387fb', '#16baa4', '#ffb01e'][
     (+id.slice(1) - 1) % 5
   ]
@@ -111,7 +111,10 @@ function draw() {
       c = color(id),
       angle = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI
     const span = Math.hypot(by - ay, bx - ax)
-    if (type === 'W') {
+    if (type === 'S') {
+      const closed = board.parts[i].v
+      s += `<g transform="translate(${mx} ${my}) rotate(${angle})"><path stroke="#24342e" stroke-width="6" d="M${-span / 2} 0H-10 M10 0H${span / 2} M-10 0L10 ${closed ? 0 : -16}"/>${circle(-10, 0, 5, c)}${circle(10, 0, 5, c)}</g>`
+    } else if (type === 'W') {
       const bend = Math.min(60, span * 0.29) * (ay < 230 ? -1 : 1)
       const cx = Math.abs(ax - bx) < 36 ? mx + 42 : mx,
         cy = Math.abs(ax - bx) < 36 ? my : my + bend
@@ -149,8 +152,10 @@ function draw() {
       )
     else s += circle(x(p), y(p) - 1, 4, '#fff')
   })
+  if (black)
+    s += `<circle cx="${x(black)}" cy="${y(black)}" r="17" stroke="#0a1515" stroke-width="3" fill="none"/>`
   if (probe)
-    s += `<circle cx="${x(probe)}" cy="${y(probe)}" r="15" stroke="#075c69" stroke-width="4" fill="none"/>`
+    s += `<circle cx="${x(probe)}" cy="${y(probe)}" r="15" stroke="#ef4527" stroke-width="4" fill="none"/>`
   for (const r of rows) {
     s += '<g role="row">'
     for (let i = 1; i <= n; i++) {
@@ -169,23 +174,211 @@ function draw() {
       (voltage(point) == null ? 'unresolved' : fmt(voltage(point)) + ' V')
     : 'Select a terminal'
 }
+let black = '',
+  sweepOn = false,
+  sample = 33,
+  scanKey = null,
+  liveCurve,
+  referenceCurve
+function scan() {
+  if (scanKey === board) return
+  scanKey = board
+  liveCurve = Lab.sweep(board).rows
+  referenceCurve = board.goal
+    ? Lab.sweep({ ...board, parts: board.goal }).rows
+    : null
+  sample = Math.max(1, Math.round(board.parts[0].v * 10))
+}
+function traceChart(large) {
+  scan()
+  const width = large ? 530 : 120,
+    height = large ? 142 : 62
+  const full = Math.max(
+    0.001,
+    ...[...(liveCurve || []), ...(referenceCurve || [])].map((d) => d.ma),
+  )
+  const x = (i) => 4 + (i * (width - 8)) / 49,
+    y = (m) => height - 5 - ((height - 11) * m) / full
+  const plot = (curve, color, dash) =>
+    curve
+      ? `<polyline points="${curve.map((s, i) => x(i) + ',' + y(s.ma)).join(' ')}" fill="none" stroke="${color}" stroke-width="${large ? 3 : 2}" stroke-dasharray="${dash}"/>`
+      : ''
+  const sampleIndex = large
+    ? sample - 1
+    : Math.max(0, Math.round(board.parts[0].v * 10) - 1)
+  const tick = x(sampleIndex)
+  return `<svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Current against supply voltage, green for actual wiring, dashed amber for reference">
+  ${plot(referenceCurve, '#ffb476', '5 5')}${plot(liveCurve, '#c4ff69', 'none')}
+  <path d="M${tick} 0V${height}" stroke="#c9eeed" stroke-width="1"/>
+  ${liveCurve ? circle(tick, y(liveCurve[sampleIndex].ma), large ? 5 : 3, '#effff9') : ''}
+  ${large ? txt(65, 19, fmt(full, 3) + ' mA', '#d2e4dd', 14) : ''}
+  </svg>`
+}
+function plotSample() {
+  $('plot').innerHTML = traceChart(true)
+  const actual = liveCurve?.[sample - 1],
+    expected = referenceCurve?.[sample - 1]
+  $('sampleV').textContent = fmt(sample / 10, 1) + ' V'
+  $('sampleI').textContent = actual ? fmt(actual.ma) + ' mA' : 'No solution'
+  $('sampleRef').textContent = expected
+    ? 'Ref ' + fmt(expected.ma) + ' mA'
+    : 'No reference'
+  $('wheel').style.setProperty(
+    '--angle',
+    ((sample - 1) / 49) * 280 - 140 + 'deg',
+  )
+  $('sweepInput').setAttribute(
+    'aria-valuetext',
+    $('sampleV').textContent + ', ' + $('sampleI').textContent,
+  )
+}
 function meter() {
-  const current = dc.error ? null : dc.amps * 1000
-  const val = probe ? voltage(probe) : current
-  const max = probe
-    ? board.parts[0].v
-    : Math.max(10, Math.ceil(current / 10) * 10)
+  scan()
+  const p = voltage(probe),
+    q = black ? voltage(black) : 0
+  const val = probe
+    ? p == null || q == null
+      ? null
+      : p - q
+    : dc.error
+      ? null
+      : dc.amps * 1000
+  if (probe)
+    $('readout').textContent =
+      probe +
+      ' − ' +
+      (black || 'V1−') +
+      ' · ' +
+      (val == null ? '—' : fmt(val) + ' V')
   const old = $('meter').querySelector('.scale div')?.style.width || '0%'
-  $('meter').innerHTML =
-    `<div class="display"><div class="line"><small>${probe ? 'PROBE ' + probe + ' / V1−' : 'SOURCE CURRENT'}</small><small>DC ⎓</small></div>
-  <div class="line"><div class="digits">${val == null ? '— — —' : fmt(val)} <span>${probe ? 'V' : 'mA'}</span></div><span class="tiny">${dc.error ? 'FAULT' : val == null ? 'FLOAT' : fmt(dc.power * 1000, 2) + ' mW'}</span></div>
-  <div class="scale"><div style="width:${old}"></div></div><div class="line"><small>0</small><small>${max} ${probe ? 'V' : 'mA'}</small></div></div>`
+  const max = probe ? board.parts[0].v : Math.max(10, Math.ceil(val / 10) * 10)
+  $('meter').innerHTML = `<div class="display">
+  <div class="line"><small>${probe ? 'RED ' + probe + ' − ' + (black || 'V1−') : 'SOURCE CURRENT'}</small><small>DC ⎓</small></div>
+  <div class="line dialLine"><div class="digits">${val == null ? '— — —' : fmt(val)} <span>${probe ? 'V' : 'mA'}</span></div>
+  <button id="scopeButton" title="Compare current with reference" aria-expanded="${sweepOn}">${traceChart(false)}<small>DC sweep ${sweepOn ? '−' : '+'}</small></button></div>
+  <div class="scale"><div style="width:${old}"></div></div>
+  <div class="line"><small>${dc.error ? 'FAULT' : val == null ? 'FLOAT' : fmt(dc.power * 1000, 2) + ' mW total'}</small><small>|MAX| ${max} ${probe ? 'V' : 'mA'}</small></div></div>`
   const fill = $('meter').querySelector('.scale div')
   requestAnimationFrame(
     () =>
       (fill.style.width =
-        Math.max(0, Math.min(100, (100 * (val || 0)) / max)) + '%'),
+        Math.min(100, (100 * Math.abs(val || 0)) / max) + '%'),
   )
+  $('scopeButton').onclick = () => toggleScan(true)
+  $('scope').hidden = !sweepOn
+  $('sweep').setAttribute('aria-expanded', sweepOn)
+  $('sweep').setAttribute('aria-pressed', sweepOn)
+  if (sweepOn) {
+    $('sweepInput').value = sample
+    plotSample()
+  }
+  $('reason').hidden = tool !== 'probe'
+  if (tool === 'probe') explain()
+}
+function toggleScan(focus) {
+  sweepOn = !sweepOn
+  meter()
+  if (sweepOn) {
+    $('scope').scrollIntoView({ block: 'nearest' })
+    if (focus) $('sweepInput').focus()
+  } else if (focus) $('sweep').focus()
+}
+$('sweep').onclick = () => toggleScan(true)
+$('sweepInput').oninput = (e) => {
+  sample = +e.target.value
+  plotSample()
+}
+$('less').onclick = () => adjust(-1)
+$('more').onclick = () => adjust(1)
+let drag
+$('wheel').onpointerdown = (e) => {
+  $('wheel').setPointerCapture(e.pointerId)
+  drag = { y: e.clientY, start: sample }
+}
+$('wheel').onpointermove = (e) => {
+  if (!drag || !$('wheel').hasPointerCapture(e.pointerId)) return
+  adjust(drag.start + Math.round((drag.y - e.clientY) / 3) - sample)
+}
+$('wheel').onlostpointercapture = () => (drag = null)
+function adjust(delta) {
+  sample = Math.max(1, Math.min(50, sample + delta))
+  $('sweepInput').value = sample
+  plotSample()
+}
+function explain() {
+  const n = netFor(probe),
+    v = voltage(probe),
+    ref = black ? voltage(black) : 0
+  const why = $('why')
+  $('hold').disabled = v == null
+  $('ground').disabled = !black
+  $('black').textContent = black || 'V1−'
+  $('red').textContent = probe || 'Pick a hole'
+  if (dc.error) {
+    why.textContent = dc.error
+    return
+  }
+  if (!probe) {
+    why.textContent =
+      'Choose the red test point. Pin it as COM to measure a signed voltage difference.'
+    return
+  }
+  if (v == null) {
+    why.textContent =
+      n == null
+        ? 'This strip has no connected terminals.'
+        : 'Floating island. There is no DC path to either supply terminal.'
+    return
+  }
+  const flows = []
+  for (const i of info.groups.get(n)) {
+    const m = dc.loads[i >> 1]
+    if (!m) continue
+    const current = (i % 2 ? -1 : 1) * m.amps * 1000
+    if (Math.abs(current) > 1e-7)
+      flows.push(
+        board.parts[i >> 1].id +
+          ' ' +
+          fmt(Math.abs(current), Math.abs(current) < 0.001 ? 6 : 3) +
+          ' mA ' +
+          (current > 0 ? 'out' : 'in'),
+      )
+  }
+  const text =
+    n === info.net[0]
+      ? 'V1+ fixes this voltage.'
+      : n === info.net[1]
+        ? 'V1− defines zero volts.'
+        : flows.length
+          ? 'Incoming and outgoing currents balance.'
+          : 'No appreciable current. With no drop, a passive path can sit at supply voltage.'
+  why.textContent =
+    fmt(v) +
+    ' − ' +
+    fmt(ref) +
+    ' = ' +
+    fmt(v - ref) +
+    ' V. ' +
+    (black && netFor(black) === n
+      ? 'Both probes share a net. '
+      : black && Math.abs(v - ref) < 1e-7
+        ? 'Different nets can have the same voltage. '
+        : '') +
+    text +
+    ' ' +
+    flows.join(' · ')
+}
+$('hold').onclick = () => {
+  black = probe
+  draw()
+  meter()
+  notice('COM pinned to ' + black + '. Pick the red test point.')
+}
+$('ground').onclick = () => {
+  black = ''
+  draw()
+  meter()
+  notice('COM returned to V1−.')
 }
 function warnings() {
   if (dc.error) return [dc.error]
@@ -193,7 +386,7 @@ function warnings() {
   if (dc.floating.length)
     list.push('Floating nets have no defined potential relative to V1−.')
   board.parts.forEach(({ id }, i) => {
-    if (i > 0 && id[0] !== 'W' && info.net[2 * i] === info.net[2 * i + 1])
+    if ('RD'.includes(id[0]) && info.net[2 * i] === info.net[2 * i + 1])
       list.push(id + ' is bypassed. Both pins share a net.')
     const v = dc.loads[i]
     if (!v) return
@@ -251,6 +444,14 @@ function readings() {
     board.parts
       .map(({ id }, i) => {
         const m = dc.loads?.[i]
+        if (id[0] === 'S')
+          return (
+            '<div class="reading"><b>' +
+            id +
+            ' · ' +
+            (board.parts[i].v ? 'Closed · ideal link' : 'Open · zero current') +
+            '</b><p>Switch state is fixed when a reference is set.</p></div>'
+          )
         if (!'RD'.includes(id[0])) return ''
         return `<div class="reading"><b>${id} &nbsp; ${m ? fmt(m.drop) + ' V · ' + ma(m.amps) + ' mA' : '—'}</b><p>${m ? fmt(m.watts * 1000) + ' mW' + (id[0] === 'D' ? (m.amps > 0.0001 ? ' · Lit' : ' · Dark') : '') : 'Unresolved'}</p></div>`
       })
@@ -381,7 +582,7 @@ function diagnosis() {
   const a = occupied()[issue.i],
     b = occupied()[issue.j]
   let out =
-    `<small class="warn">${issues.length} pair mismatch${issues.length > 1 ? 'es' : ''} · ${goalText}</small><h2>${hidden ? 'Find the fault' : dc.error ? 'Supply short' : issue.text.includes('bridged') ? 'Unexpected bridge' : 'Open connection'}</h2>` +
+    `<small class="warn">${issues.length} pair mismatch${issues.length > 1 ? 'es' : ''} · ${goalText}</small><h2>${hidden ? 'Find the fault' : dc.error ? (dc.code === 'short' ? 'Supply short' : 'DC fault') : issue.text.includes('bridged') ? 'Unexpected bridge' : 'Open connection'}</h2>` +
     warning
   if (hidden)
     return (
@@ -443,7 +644,13 @@ function targetList() {
   )
 }
 const value = (p) =>
-  ({ V: p.v + ' V', R: p.v + ' Ω', D: 'LED', W: 'Jumper' })[p.id[0]]
+  ({
+    V: p.v + ' V',
+    R: p.v + ' Ω',
+    D: 'LED',
+    S: p.v ? 'Closed' : 'Open',
+    W: 'Jumper',
+  })[p.id[0]]
 function partsPanel() {
   const edit = mode === 'free' && !board.goal
   const controls = edit
@@ -466,16 +673,28 @@ function render(note = '', keep = false) {
   dc = solve(board)
   $('number').textContent =
     mode === 'challenge'
-      ? 'SEED ' + seed + '  /  ' + attempts + ' EDITS  /  ' + hints + ' HINTS'
+      ? (index === -1 ? 'CUSTOM' : 'SEED ' + seed) +
+        '  /  ' +
+        attempts +
+        ' EDITS  /  ' +
+        hints +
+        ' HINTS'
       : mode === 'free'
         ? 'CUSTOM BOARD  /  ' +
           (board.goal ? 'REFERENCE LOCKED' : 'FREE PLACEMENT')
         : 'EXERCISE 0' + (index + 1) + '  /  05'
-  $('title').textContent = mode === 'free' ? 'Design bench' : lessons[index][0]
+  $('title').textContent =
+    mode === 'free'
+      ? 'Design bench'
+      : index === -1
+        ? 'Bench challenge'
+        : lessons[index][0]
   $('mission').textContent =
     mode === 'free'
       ? 'Choose Parts to edit your circuit. Set a reference to diagnose later changes.'
-      : lessons[index][1]
+      : index === -1
+        ? 'Restore the intended nets. Use Redo for imported steps or solve it yourself.'
+        : lessons[index][1]
   for (const id of [
     'guided',
     'challenge',
@@ -515,7 +734,9 @@ function render(note = '', keep = false) {
         : diagnosis()
   if (!keep) panel.scrollTop = 0
   $('brief').textContent = dc.error
-    ? 'Supply short'
+    ? dc.code === 'short'
+      ? 'Supply short'
+      : 'DC fault'
     : !board.goal
       ? 'Design mode'
       : !info.issues.length
@@ -525,7 +746,7 @@ function render(note = '', keep = false) {
           (info.issues.length > 1 ? 'es' : '')
   $('brief').className = dc.error || info.issues.length ? 'attention' : ''
   const status = dc.error
-    ? 'Supply short. '
+    ? dc.error + ' '
     : board.goal && !info.issues.length
       ? 'Reference matched. '
       : ''
@@ -540,6 +761,7 @@ function render(note = '', keep = false) {
 function clearPick() {
   selected = -1
   probe = ''
+  black = ''
   cursor = 'B1'
   tool = 'move'
   search = null
@@ -552,6 +774,7 @@ function start(b, nextMode, nextTab = 'debug') {
   past = []
   future = []
   attempts = 0
+  sweepOn = false
   level = 0
   hints = 0
   clearPick()
@@ -569,6 +792,10 @@ function change(next, edits = 1, message = '') {
 }
 function restore(src, dest) {
   if (!src.length) return
+  if (mode === 'challenge' && src === future) {
+    const before = occupied()
+    attempts += pins(src.at(-1).parts).filter((p, i) => before[i] !== p).length
+  }
   dest.push(board)
   board = src.pop()
   clearPick()
@@ -591,7 +818,10 @@ function pick(p) {
         ' · ' +
         (voltage(p) == null
           ? 'No referenced voltage.'
-          : fmt(voltage(p)) + ' V relative to V1−.'),
+          : fmt(voltage(p) - (black ? voltage(black) : 0)) +
+            ' V relative to ' +
+            (black || 'V1−') +
+            '.'),
     )
   } else if (selected < 0) {
     if (at < 0)
@@ -618,6 +848,20 @@ function pick(p) {
     change(next)
     cursor = p
   }
+}
+$('jump').onsubmit = (e) => {
+  e.preventDefault()
+  const p = $('coord').value.trim().toUpperCase()
+  if (!holeList(board.size).includes(p)) {
+    notice('Enter a hole from A1 to J' + board.size + '.')
+    $('coord').select()
+    return
+  }
+  pick(p)
+  $('coord').value = ''
+  $('coord').focus({ preventScroll: true })
+  const cell = $('board').querySelector('[data-hole="' + p + '"]')
+  if (cell) cell.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 function focusCell(p) {
   const old = $('board').querySelector('[tabindex="0"]')
@@ -655,6 +899,7 @@ $('board').onkeydown = (e) => {
     case 'Escape':
       selected = -1
       probe = ''
+      black = ''
       render()
       break
     default:
@@ -703,8 +948,9 @@ function edit(i) {
   form(
     isNew ? 'Add component' : 'Edit ' + p.id,
     `
-    ${isNew ? '<label>Component<select name="type"><option value="W">Jumper</option><option value="R">Resistor</option><option value="D">LED (1 = A, 2 = K)</option></select></label>' : '<p>' + value(p) + '</p>'}
+    ${isNew ? '<label>Component<select name="type"><option value="W">Jumper</option><option value="R">Resistor</option><option value="D">LED (1 = A, 2 = K)</option><option value="S">Switch</option></select></label>' : '<p>' + value(p) + '</p>'}
     <div class="row">${holes(0)}${holes(1)}</div>
+    <label id="switch" ${custom && p.id[0] === 'S' ? '' : 'hidden'}>Contact state<select name="contact"><option value="0">Open</option><option value="1" ${p.v === 1 ? 'selected' : ''}>Closed</option></select></label>
     <label id="val" ${!custom || !'RV'.includes(p.id[0]) ? 'hidden' : ''}>${i === 0 ? 'Supply (0.1–5 V)' : 'Resistance (10–1,000,000 Ω)'}<input type="number" step="any" name="v" value="${p.v || 330}"></label>
     ${custom && i > 0 ? '<button type="button" id="remove">Remove ' + p.id + '</button>' : ''}`,
     (d) => {
@@ -719,7 +965,12 @@ function edit(i) {
       const part = {
         id,
         p: [d.p0, d.p1],
-        v: custom && 'RV'.includes(type) ? Number(d.v) : p.v,
+        v:
+          custom && type === 'S'
+            ? Number(d.contact)
+            : custom && 'RV'.includes(type)
+              ? Number(d.v)
+              : p.v,
       }
       if (isNew) next.parts.push(part)
       else next.parts[i] = part
@@ -727,8 +978,10 @@ function edit(i) {
     },
   )
   if (isNew)
-    $('content').querySelector('select').onchange = (e) =>
-      ($('val').hidden = e.target.value !== 'R')
+    $('content').querySelector('select').onchange = (e) => {
+      $('val').hidden = e.target.value !== 'R'
+      $('switch').hidden = e.target.value !== 'S'
+    }
   if ($('remove'))
     $('remove').onclick = () => {
       const next = clone(board)
@@ -746,22 +999,71 @@ $('guide').onclick = () =>
 <h3>2 · Predict a reading</h3><p>For the divider, 5 V across two 1 kΩ resistors gives 2.5 mA. The midpoint should read 2.5 V. Try the same circuit with an open return.</p>
 <h3>3 · Repair by reasoning</h3><p>Move one end at a time. In Diagnose, alternatives prefer fewer edits, then jumper moves and shorter travel. Equivalent holes count. Challenge hides the suggestions until you ask. Selecting a different lesson starts over. Export first to keep work.</p>
 <h3>4 · Make a puzzle</h3><p>In Design, edit parts and lock the good reference. Introduce faults, export JSON and import on another device. Undo retains the last 100 board edits for this session.</p>
-<h3>Keyboard & limits</h3><p>Tab to the board, navigate with arrows and press Enter twice to move. Escape cancels. Parts also accepts precise coordinates. Use Zoom for larger targets.</p>
-<p>Ideal wires and one DC supply. LEDs use a 1.8 V knee, 20 Ω slope and 100 MΩ leakage. No thermal effects, breakdown, timing, batteries or physical verification. Overload flags are exercise thresholds. Never use this model to approve hardware.</p>`,
+<h3>Keyboard & limits</h3><p>Tab to the board, navigate with arrows and press Enter twice to move. Escape cancels. Parts also accepts precise coordinates. Use Zoom for larger targets, or type an address in the Pick field and press Enter for each endpoint.</p>
+<p>Sweep compares 50 static points from 0.1 to 5 V. Probe a point, pin it as COM and select another point to measure red minus COM. Use Replay to make a puzzle or save a run. Switches are ideal opens or ideal wires, fixed once the reference is set. Ideal wires and one DC supply. LEDs use a 1.8 V knee, 20 Ω slope and 100 MΩ leakage. No thermal effects, breakdown, timing, batteries or physical verification. Overload flags are exercise thresholds. Never use this model to approve hardware.</p>`,
   )
-$('save').onclick = () => {
+function download(data, filename) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(board, null, 2)], { type: 'application/json' }),
+    new Blob([JSON.stringify(data)], { type: 'application/json' }),
   )
-  a.download = 'Faraday-Live.json'
+  a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 3000)
+}
+$('save').onclick = () => download(board, 'Faraday-Live.json')
+function loadRun(data) {
+  const states = Lab.replay(data)
+  index = -1
+  start(states[0], 'challenge')
+  future = states.slice(1).reverse()
+  render(
+    future.length
+      ? 'Replay loaded. Use Redo to step forward or edit to take another route.'
+      : 'New puzzle. Trace the intended nets before asking for hints.',
+  )
+}
+$('runs').onclick = () => {
+  dialog(
+    'Challenge & replay',
+    `<h3>Make a puzzle</h3><p>Start with a working design, set its reference, then move an endpoint. Validate your fault to play it here or export it with hints hidden.</p>
+    <div class="row"><button id="tryPuzzle" class="primary">Play this fault</button><button id="savePuzzle">Save puzzle</button></div>
+    <h3>Record a solution</h3><p>After playing a puzzle, save the moves on your current path. Import the run and press Redo to step through. Editing replaces remaining steps.</p>
+    <button id="record">Save run</button>`,
+  )
+  function action(kind) {
+    try {
+      const record = kind === 'record'
+      if (record && mode !== 'challenge')
+        throw Error(
+          'Start with Play this fault or Challenge, then make a move.',
+        )
+      if (record && !past.length)
+        throw Error('Make at least one edit before saving a run.')
+      const data = {
+        kind: 'faraday-run-v1',
+        start: record ? original : board,
+        frames: record
+          ? [...past.slice(1), board].map((b) => pins(b.parts))
+          : [],
+      }
+      if (record && JSON.stringify(past[0]) !== JSON.stringify(original))
+        throw Error('Run exceeded 100 moves. Reset to record from the start.')
+      Lab.replay(data)
+      if (kind === 'tryPuzzle') loadRun(data)
+      else download(data, record ? 'Faraday-run.json' : 'Faraday-puzzle.json')
+      $('dialog').close()
+    } catch (e) {
+      $('error').textContent = e.message
+    }
+  }
+  for (const k of ['tryPuzzle', 'savePuzzle', 'record'])
+    $(k).onclick = () => action(k)
 }
 $('open').onclick = () => {
   form(
     'Import board',
-    '<p>Load a Faraday-Live v2 JSON board. Import replaces the current session. Files stay on-device.</p><input aria-label="Choose board file" id="file" type="file" accept=".json"><label>Board JSON<textarea name="json" maxlength="32768"></textarea></label>',
+    '<p>Load a board, puzzle or run (JSON). Import replaces the current session. Files stay on-device.</p><input aria-label="Choose board file" id="file" type="file" accept=".json"><label>Board JSON<textarea name="json" maxlength="32768"></textarea></label>',
     (d) => {
       let data
       try {
@@ -769,6 +1071,8 @@ $('open').onclick = () => {
       } catch {
         throw Error('Invalid JSON. Check the file or paste a complete board.')
       }
+      if (data?.kind === 'faraday-run-v1') return loadRun(data)
+      if (data?.kind !== undefined) throw Error('Unknown file format.')
       const b = validate(data)
       if (b.goal && solve({ ...b, parts: b.goal }).error)
         throw Error('Reference has an invalid electrical state.')
@@ -776,14 +1080,20 @@ $('open').onclick = () => {
     },
     'Load board',
   )
+  const area = $('content').querySelector('textarea')
+  let fileRequest = 0
+  area.oninput = () => fileRequest++
   $('file').onchange = async (e) => {
+    const request = ++fileRequest
     const f = e.target.files[0]
     $('content').querySelector('textarea').value = ''
     if (!f) return
     if (f.size > 32768)
       return ($('error').textContent = 'Choose a file under 32 KiB.')
     try {
-      $('content').querySelector('textarea').value = await f.text()
+      const contents = await f.text()
+      if (request !== fileRequest || !area.isConnected) return
+      area.value = contents
       $('error').textContent = ''
     } catch {
       $('error').textContent = 'Could not read this file.'
@@ -804,7 +1114,7 @@ $('lesson').innerHTML = lessons
   .map(([t], i) => '<option>0' + (i + 1) + ' · ' + t + '</option>')
   .join('')
 $('lesson').onchange = (e) => guided(e.target.selectedIndex)
-$('guided').onclick = () => guided(index)
+$('guided').onclick = () => guided(Math.max(0, index))
 $('challenge').onclick = () => randomize(Math.floor(Math.random() * 100000))
 $('newround').onclick = () =>
   form(
@@ -835,7 +1145,9 @@ for (const id of ['debug', 'measure', 'build'])
       tool = 'probe'
     }
     if (tab === 'debug') {
+      selected = -1
       probe = ''
+      black = ''
       tool = 'move'
     }
     render()
@@ -845,6 +1157,7 @@ for (const id of ['move', 'probe'])
     tool = id
     selected = -1
     probe = ''
+    black = ''
     render()
   }
 document.addEventListener('click', (e) => {

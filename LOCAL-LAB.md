@@ -18,6 +18,13 @@ FARADAY_DATA="$HOME/another-faraday-book" FARADAY_PORT=4174 node service.js
 
 A saved circuit is a wiring snapshot. Opening one enters Design. Run history, tool state, probe positions and lesson identity stay outside the snapshot. Use Replay to export a sequence of moves. Only checks made from Guided lessons can add lesson milestones.
 
+## Restore, compare and keep edits
+
+- **Offline** in a standalone file means that file never contacts the lab. Choose Export, open the local service in a browser, then Import the JSON. Use **Save new** for a private snapshot. Private progress, active probe positions, cookies and access links are excluded from the board export.
+- **Server online** reflects the last successful service contact. While the connected page is visible and the book is closed, it checks the book index every 15 seconds and on returning to the tab. This reads metadata only. A connection loss clears the check mark, keeps the current circuit editable and leaves the last known revision visible. If a write was interrupted, use **Lab book → Refresh** before retrying. Export before reloading if the profile expired.
+- **Saved r1** means this board matches the private first revision. **Edited r1** means the current wiring differs. Undoing to the saved state restores the saved label. **By link** marks a shared revision. Updating it revokes the link. **Revision conflict** means the saved revision changed or disappeared. Refresh, then **Save new** under a distinct name to preserve both versions, or **Open** the current saved version to discard the unsaved edit. A stale tab cannot overwrite a newer save.
+- **Simulated** is the default meter state. **Check circuit** requests a fresh calculation. A verified mark requires a balanced server result, no model warning, a matching reference when present, any assigned probe task complete, and agreement with the current browser reading within 10⁻⁹ V or A. For a design without a reference the mark checks the calculation only. A different board, COM, red pin, exercise or lost connection invalidates the mark. A recorded lesson reading is separate from a saved design. Verification applies to the simplified model only.
+
 ## How a check works
 
 `book.js` requests a local session and sends a version 2 board to `service.js`. Only the service entry point loads this controller. The standalone HTML and the file entry point make no API requests. Opening the lab book never saves the live wiring automatically.
@@ -61,4 +68,4 @@ Malformed requests return 400. Missing sessions return 401. Origin and host fail
 
 ## Verification
 
-Run `node service_test.js` for HTTP boundaries and persistence. Run `python lab_test.py` for real browser work against a separate service process and `python parity.py` for browser-to-API comparisons. The Python tools require Playwright and Chromium. `node endurance.js 1` runs a one-minute process restart exercise. Supply a different duration in minutes for a longer test. Each suite creates a temporary database and discards it after the run.
+Run `node service_test.js` for HTTP boundaries and persistence. Run `python lab_test.py` for real browser work against a separate service process and `python parity.py` for browser-to-API comparisons. Run `python bundle.py` then `python handoff_test.py` to exercise file transfer, two-tab conflict recovery, restart, two-profile sharing and revocation. The Python tools require Playwright and Chromium. `node endurance.js 1` runs a one-minute process restart exercise. Supply a different duration in minutes for a longer test. Each suite creates a temporary database and discards it after the run.

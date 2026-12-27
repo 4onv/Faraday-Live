@@ -220,6 +220,8 @@ def browser_run(pw, folder):
         for selector in ['#board', '#meter', '#contact']:
             rect = c.locator(selector).bounding_box()
             assert rect['y'] >= 0 and rect['y'] + rect['height'] <= 640, (selector, rect)
+        for status in ['#supply', '#labState']:
+            assert c.locator(status).bounding_box()['height'] <= 18, status
         c.tap('#verify')
         c.wait_for_selector('#usePlan')
         audit(c, 'narrow check')

@@ -43,6 +43,7 @@ with TemporaryDirectory() as folder, sync_playwright() as w:
             p.wait_for_selector('#bookButton[data-count]')
             hit=p.tap if width<500 else p.click
             def shot(tag):
+                p.wait_for_timeout(400)
                 p.mouse.move(0,0)
                 p.evaluate('window.getSelection()?.removeAllRanges()')
                 p.screenshot(path=f'{tag}-{width}.png',full_page=width>500 and tag in ['bench','field'])
@@ -68,6 +69,10 @@ with TemporaryDirectory() as folder, sync_playwright() as w:
             shot('receipt')
             hit('#showCourse')
             shot('record')
+            hit('#shut')
+            p.evaluate('scrollTo(0,0)')
+            assert p.text_content('#proof')=='✓ Server verified'
+            shot('certified')
             p.close()
         b.close()
     finally:

@@ -73,6 +73,7 @@ def make(tmp):
               #ledger{max-height:97vh}
             """)
         def snap(p,crop=False):
+            p.wait_for_timeout(350)
             p.mouse.move(0,0)
             p.evaluate('window.getSelection()?.removeAllRanges();scrollTo(0,0)')
             assert not p.is_visible('#challengeURL')
@@ -152,11 +153,12 @@ def make(tmp):
             expect(desktop.locator('#meter')).to_contain_text('1.886');frame(4)
             caption('Check the reading',
                     'The server resolves both probes, checks current balance and records 1.886 V in SQLite. The browser never submits a grade.')
-            click('#verify');desktop.wait_for_selector('#showCourse');frame(4)
-            click('#showCourse');expect(desktop.locator('.measured')).to_contain_text('1.886');frame(4)
+            click('#verify');desktop.wait_for_selector('#showCourse');frame(3)
+            click('#showCourse');expect(desktop.locator('.measured')).to_contain_text('1.886');frame(3)
+            click('#shut');expect(desktop.locator('#proof')).to_contain_text('Server verified');frame(2)
             caption('Try a different reference point',
                     'Pin A1 at 3.300 V as COM. E9 now reads −1.414 V. The circuit is unchanged. The reference point changed.')
-            click('#shut');pin('A1');click('#hold');frame(3)
+            pin('A1');click('#hold');expect(desktop.locator('#proof')).to_have_text('Simulated');frame(3)
             pin('E9');expect(desktop.locator('#meter')).to_contain_text('-1.414');frame(5)
             caption('An impossible measurement',
                     'The wire shorts an ideal voltage source. The solver withholds current. After repair, two 1 kΩ branches draw 6 mA together.')

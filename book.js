@@ -48,7 +48,115 @@
     $('bookError').textContent = text
     if (text) $('bookError').scrollIntoView({ block: 'nearest' })
   }
-  async function api(route, method = 'GET', body) {
+  // A check belongs to one exact circuit, exercise and pair of probes. Book
+  // metadata can be refreshed without replacing any in-progress wiring.
+  let connection = 'pending',
+    baseline = null,
+    conflict = false,
+    certificate = null,
+    generation = 0,
+    polling = false
+  const snapshotKey = () =>
+    JSON.stringify([board, probe, black, mode, index, share?.link])
+  function display(element, value) {
+    if (element.textContent !== value) element.textContent = value
+  }
+  function status() {
+    const link = $('linkState'),
+      save = $('saveState'),
+      proof = $('proof')
+    link.dataset.state = connection
+    display(
+      link,
+      {
+        online: 'Server online',
+        lost: 'Offline',
+        pending: 'Connecting',
+        expired: 'Reload profile',
+        busy: 'Server busy',
+      }[connection],
+    )
+    const edited = source && baseline !== JSON.stringify(board)
+    const label = conflict
+      ? 'Revision conflict'
+      : source
+        ? (edited ? 'Edited' : source.link ? 'By link' : 'Saved') +
+          ' r' +
+          source.revision
+        : share
+          ? 'Shared copy'
+          : 'Board unsaved'
+    display(save, label)
+    save.dataset.alert = String(conflict || !!edited)
+    $('labState').title = conflict
+      ? 'Another tab changed this save. Open Lab book to save a copy or restore the latest revision.'
+      : connection !== 'online'
+        ? 'Last known revision. Keep the board open or export JSON. Refresh Lab book to reconnect.'
+        : source
+          ? source.name +
+            ' · ' +
+            (edited
+              ? 'Changes have not been saved.'
+              : source.link
+                ? 'Public by link on this computer.'
+                : 'Private in this browser profile.')
+          : 'Save privately using Lab book. No automatic saves.'
+    if (
+      certificate &&
+      (certificate.key !== snapshotKey() || connection !== 'online')
+    )
+      certificate = null
+    display(proof, certificate?.label || 'Simulated')
+    proof.dataset.grade = certificate?.grade || 'local'
+    proof.title =
+      certificate?.detail ||
+      'Browser simulation. Use Check circuit to verify the present wiring and probes on the local server.'
+  }
+  function recordCheck(key, r) {
+    const v = probe ? voltage(probe) : dc.amps,
+      ref = probe && black ? voltage(black) : 0
+    const actual = probe ? r.sample?.volts : r.amps
+    const comparable =
+      [v, ref, actual].every(Number.isFinite) &&
+      (!probe ||
+        (r.sample.red === probe && r.sample.black === (black || 'V1−')))
+    let label = '✓ Server verified',
+      grade = 'verified',
+      detail =
+        'Server calculation agrees with this simulated ' +
+        (probe ? 'voltage.' : 'source current.')
+    if (
+      r.error ||
+      r.matched === false ||
+      r.warnings.length ||
+      !comparable ||
+      Math.abs(v - ref - actual) > 1e-9 ||
+      r.check.state !== 'balanced' ||
+      (r.task && !r.task.success)
+    ) {
+      grade = 'review'
+      label = r.error
+        ? 'DC fault'
+        : r.matched === false
+          ? 'Mismatch'
+          : r.warnings.length
+            ? 'Warnings'
+            : r.task && !r.task.success
+              ? 'Probe due'
+              : !comparable
+                ? 'No reading'
+                : 'Disagree'
+      detail = 'Server check · ' + label + '. See Check circuit for details.'
+    }
+    certificate = { key, label, grade, detail }
+    status()
+    return key === snapshotKey() && label === 'Disagree'
+  }
+  document.addEventListener('bench-meter', status)
+  status()
+  async function api(route, method = 'GET', body, background = false) {
+    const ticket = background ? generation : ++generation
+    const current = () => ticket === generation
     let response, data
     try {
       response = await fetch('/api/' + route, {
@@ -63,15 +171,42 @@
       })
       data = await response.json()
     } catch {
+      if (current()) {
+        connection = 'lost'
+        status()
+      }
       throw Error(
         'Cannot confirm the operation. Keep this board open, check the local service, then refresh the book before retrying.',
       )
     }
+    if (current()) {
+      const expired =
+        response.status === 401 ||
+        (response.status === 409 && data.error?.startsWith('Profile changed'))
+      connection = expired
+        ? 'expired'
+        : response.status === 429 || response.status >= 500
+          ? 'busy'
+          : 'online'
+      if (expired) certificate = null
+      else if (
+        source &&
+        route.split('/')[1] === source.id &&
+        [404, 409].includes(response.status)
+      )
+        conflict = true
+      status()
+    }
     if (!response.ok) throw Error(data.error || 'Lab unavailable.')
     return data
   }
-  function sync(data) {
+  function sync(data, freshBook = true) {
     state = data
+    if (freshBook && source)
+      conflict =
+        data.spaces.find((s) => s.id === source.id)?.revision !==
+        source.revision
+    status()
     $('sessionDate').textContent =
       'Local profile · expires ' + localDate(state.expires)
     const count = state.progress.filter((x) => x.measurement).length
@@ -171,6 +306,11 @@
       source = null
     }
     lastTask = null
+    certificate = null
+    if (!source) {
+      baseline = null
+      conflict = false
+    }
   })
   function refreshAssignment() {
     if (share) {
@@ -212,6 +352,7 @@
     )
   }
   function shelf(note = '') {
+    status()
     tabView('shelf')
     mark(note)
     page.innerHTML = `
@@ -220,7 +361,7 @@
       <h3>Keep this circuit</h3>
       <form id="saveSpace"><label for="spaceName">Circuit name</label>
       <div class="fileLine"><input id="spaceName" maxlength="56" required autocomplete="off"><button class="primary">Save new</button></div></form>
-      ${source ? `<button id="revise">Update “${escapeText(source.name)}” · r${source.revision}</button>` : ''}
+      ${conflict ? '<p class="warn">Revision conflict. Save new to keep these edits separately, or open the latest saved circuit below to replace the board.</p>' : source ? `<button id="revise">Update “${escapeText(source.name)}” · r${source.revision}</button>` : ''}
       <p>Private to this browser profile. Saves include the wiring and reference. Export JSON for a permanent copy.</p>
     </section>
     <div class="line sectionTitle"><h3>Saved circuits</h3><small>${state.spaces.length} / 40</small></div>
@@ -269,6 +410,10 @@
             state = null
             source = null
             share = null
+            baseline = null
+            conflict = false
+            certificate = null
+            status()
             if (!alive()) return
             await connect()
             if (alive()) shelf('Profile erased. A new private book is ready.')
@@ -302,6 +447,8 @@
       if (!alive()) return
       sync(data)
       source = data.spaces.find((s) => s.id === data.id)
+      baseline = JSON.stringify(input.board)
+      conflict = false
       shelf('Saved privately · revision ' + source.revision)
     })
   }
@@ -343,8 +490,11 @@
       if (!alive()) return
       sync(data)
       const latest = data.spaces.find((x) => x.id === s.id)
-      if (source?.id === latest.id && source.revision === s.revision)
+      if (source?.id === latest.id && source.revision === s.revision) {
         source = latest
+        conflict = false
+        status()
+      }
       if (publish) access(latest)
       else shelf('Link revoked. Only this profile can open the saved circuit.')
     })
@@ -366,6 +516,9 @@
             if (!alive()) return
             start(snapshot.board, 'free')
             source = snapshot
+            baseline = JSON.stringify(board)
+            conflict = false
+            status()
             root.close()
             notice(
               'Opened ' +
@@ -388,7 +541,11 @@
             })
             if (!alive()) return
             sync(data)
-            if (source?.id === s.id) source = null
+            if (source?.id === s.id) {
+              source = null
+              baseline = null
+              conflict = false
+            }
             shelf('Save deleted.')
           }),
       )
@@ -420,6 +577,9 @@
     tabView('slip')
     page.innerHTML = ''
     mark('Checking the netlist and current balance…')
+    certificate = null
+    status()
+    const key = snapshotKey()
     const input = { board, red: probe, black }
     if (mode === 'guided') input.lesson = index
     if (share) input.shared = share.link
@@ -427,18 +587,21 @@
       const report = await api('check', 'POST', input)
       if (!alive()) return
       mark()
-      sync({ ...state, progress: report.progress })
+      sync({ ...state, progress: report.progress }, false)
       const r = report.result
+      const disagreement = recordCheck(key, r)
       const route = r.repair?.plans[0]
-      const heading = r.error
-        ? 'DC unresolved'
-        : r.matched == null
-          ? 'Free circuit'
-          : !r.matched
-            ? 'Connection fault'
-            : r.task?.success
-              ? 'Reading verified'
-              : 'Wiring verified'
+      const heading = disagreement
+        ? 'Reading differs from browser'
+        : r.error
+          ? 'DC unresolved'
+          : r.matched == null
+            ? 'Free circuit'
+            : !r.matched
+              ? 'Connection fault'
+              : r.task?.success
+                ? 'Reading verified'
+                : 'Wiring verified'
       const task = r.task
       if (task) {
         lastTask = task.success ? null : task
@@ -560,6 +723,7 @@
           index = -1
           start(data.board, 'challenge')
           share = { name: data.name, link }
+          status()
           refreshAssignment()
           root.close()
           notice(
@@ -573,6 +737,31 @@
   }
   $('dialog').addEventListener('close', openShared)
   window.addEventListener('hashchange', openShared)
+  // Avoid overwriting open dialog rows or racing a foreground operation.
+  async function refreshStatus() {
+    if (
+      document.hidden ||
+      busy ||
+      root.open ||
+      polling ||
+      !state ||
+      connection === 'expired'
+    )
+      return
+    polling = true
+    const ticket = generation
+    try {
+      const data = await api('book', 'GET', undefined, true)
+      if (ticket === generation && !busy && !root.open) sync(data)
+    } catch {
+      /* api() has already marked the connection status. */
+    } finally {
+      polling = false
+    }
+  }
+  setInterval(refreshStatus, 15000)
+  document.addEventListener('visibilitychange', refreshStatus)
+  window.addEventListener('focus', refreshStatus)
   connect().catch(() => {})
   openShared()
 })()

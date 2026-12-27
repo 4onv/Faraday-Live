@@ -608,7 +608,7 @@ a {
   .bar .lamp {
     display: none;
   }
-  .legend span {
+  .legend > span {
     font-size: 10px;
   }
   #guide {
@@ -1077,16 +1077,77 @@ article small {
   text-transform: none;
 }
 
-/* The first route occupies a dedicated service slip. */
+/* Keep the diagnosis and selected route on one continuous scale. */
+#labState {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+  color: #dce8df;
+}
+#linkState::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  display: inline-block;
+  vertical-align: 1px;
+  margin-right: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+#linkState[data-state='online'] {
+  color: #94e6de;
+}
+#saveState[data-alert='true'],
+#linkState[data-state='lost'],
+#linkState[data-state='expired'] {
+  color: #ffcf99;
+}
+.display #proof {
+  letter-spacing: 0.02em;
+  color: #c3d4cc;
+}
+.display #proof[data-grade='verified'] {
+  color: #8df5e4;
+}
+.display #proof[data-grade='review'] {
+  color: #ffcb87;
+}
+.prediction {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 9px 0 3px;
+  font-size: 12px;
+  color: #425349;
+}
+.prediction strong {
+  display: block;
+  font: 700 15px var(--mono);
+  color: #1f3331;
+}
+.prediction span:last-child strong {
+  color: #095d44;
+}
+.prediction span[aria-hidden] {
+  color: #66826e;
+  font-size: 23px;
+}
+.plan [data-preview][aria-pressed='true'] {
+  background: #145747;
+  border-color: #145747;
+  color: white;
+}
+.plan .row button[data-preview] {
+  width: 90px;
+}
+
 .hand {
   display: none;
 }
 .leadPlan {
-  background: linear-gradient(110deg, #f5f8e8, #edf4db);
-  border: 1px solid #b6c89e;
-  border-left: 4px solid #326450;
-  border-radius: 2px 10px 10px 2px;
-  padding: 12px 14px;
+  border-top: 2px solid #4e6d5c;
+  padding: 11px 0 4px;
   margin: 9px 0;
 }
 .leadPlan small {
@@ -1374,8 +1435,44 @@ article small {
   article > * {
     margin-bottom: 8px;
   }
-  .leadPlan {
-    padding: 9px 11px;
+  #pinPad #contact.primary {
+    -webkit-tap-highlight-color: transparent;
+    background: var(--acid);
+    border-color: #a2d562;
+    color: #11261e;
+    box-shadow: 0 3px 0 #638331;
+  }
+  #pinPad #contact.primary:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #638331;
+  }
+  #mat .legend #readout {
+    display: none;
+  }
+  #mat .legend #labState {
+    font-size: clamp(11px, 3vw, 13px);
+  }
+  .chooser {
+    margin: 5px 0;
+  }
+  .intro {
+    margin: 4px 1px 7px;
+  }
+  main:has(#guided[aria-pressed='true']) .intro > div {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #mat .display > .line:first-child {
+    justify-content: flex-start;
+    gap: 10px;
+    margin-right: 24%;
+  }
+  #mat .display > .line:first-child #proof {
+    display: block;
+    white-space: nowrap;
   }
   .leadPlan p,
   .signal p {
@@ -1399,6 +1496,22 @@ article small {
   }
   #number {
     font-size: 9px;
+  }
+  #mat .legend {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  #mat .legend #supply {
+    white-space: nowrap;
+    letter-spacing: 0;
+  }
+  #mat .legend #labState {
+    font-size: 10px;
+    text-align: right;
+  }
+  #mat .display > .line:first-child small {
+    font-size: 9px;
+    letter-spacing: 0;
   }
   .bar .row button {
     padding: 5px 6px;
@@ -1466,8 +1579,19 @@ article small {
     text-align: center;
     min-width: 0;
   }
-  #mat .legend span {
+  #mat .legend > span {
     display: block;
+  }
+  #mat .legend #labState {
+    font-size: 10px;
+  }
+  #mat .display > .line:first-child {
+    margin: 0;
+    flex-wrap: wrap;
+    gap: 1px 7px;
+  }
+  #mat .display > .line:first-child #proof {
+    font-size: 9px;
   }
   #mat .display .digits {
     font-size: clamp(23px, 3.7vw, 32px);

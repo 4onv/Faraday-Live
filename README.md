@@ -18,7 +18,9 @@ node service.js
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173) and keep the terminal open. The service uses built-in SQLite and worker threads. It needs no package install, external connection or API key. Your lab book belongs to this browser profile and expires after 30 days. Use **Export** to keep a permanent copy.
 
-**Offline file mode.** Open **index.html** directly for local editing, the solver, guided practice, challenges and JSON replay. The lab book, verified progress and sharing require the Node service. The standalone HTML has the same file-mode features.
+**Offline file mode.** Open **index.html** directly for local editing, the solver, guided practice, challenges and JSON replay. Run `python bundle.py` to create a portable **Faraday-Live.html** with those features. To move a design into the local lab, export the JSON, open the service URL and choose **Import → Load board**. Use **Lab book → Save new** to persist it.
+
+The strip under the board shows whether the local service is reachable and which revision is open. **Board unsaved** means the wiring has no private snapshot. **Simulated** means the meter is showing a browser calculation. **✓ Server verified** appears only after a matching, balanced server check for that exact wiring and probe setup. Changing a probe clears the mark. The lesson record survives those changes.
 
 ## Run a bench check
 
@@ -80,6 +82,7 @@ python workbench_test.py
 python instrument_test.py
 python browser_test.py
 python lab_test.py
+python handoff_test.py
 python parity.py
 python capture.py
 python showcase.py

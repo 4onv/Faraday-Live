@@ -61,7 +61,8 @@ let index = 0,
   attempts = 0,
   hints = 0,
   level = 0,
-  search = null
+  search = null,
+  activePreview = null
 const pressed = (key, yes) => $(key).setAttribute('aria-pressed', yes)
 const notice = (s) => ($('hint').textContent = s)
 const occupied = () => pins(board.parts)
@@ -78,7 +79,11 @@ function mountMeter() {
 mountMeter()
 handheld.addEventListener('change', () => {
   mountMeter()
+  const route = activePreview
   draw()
+  if (route) preview(route)
+  // draw() labels a single node. Restore the differential reading as well.
+  if (probe) meter()
   if (handheld.matches && !probe && selected < 0)
     $('readout').textContent = $('brief').textContent
   recenter()
@@ -128,6 +133,9 @@ function pinControls() {
       { length: board.size },
       (_, n) => '<option>' + (n + 1) + '</option>',
     ).join('')
+  $('jumpBtn').textContent =
+    tool === 'probe' ? 'Read' : selected < 0 ? 'Pick' : 'Move'
+  $('coord').placeholder = cursor
   $('letter').value = cursor[0]
   $('column').value = col(cursor)
   $('contact').textContent =
@@ -200,10 +208,18 @@ function draw() {
   <path d="M18 229H${w - 18}" stroke="#c3cac0" stroke-width="23"/>
   <path d="M18 220H${w - 18}" stroke="#9ca89e" stroke-width="5"/>
   ${txt(w / 2, 235, 'F A R A D A Y    /    ' + n + ' × 10', '#59655e', 12)}`
+  const labelSize = handheld.matches && !zoom ? 23 : 15
   for (let i = 1; i <= n; i++)
-    for (const a of [41, 429]) s += txt(x('A' + i), a, i)
+    for (const a of [41, 429]) s += txt(x('A' + i), a, i, '#2f403a', labelSize)
   for (const a of rows)
-    for (const u of [43, w - 43]) s += txt(u, y(a + '1') + 5, a)
+    for (const u of [43, w - 43])
+      s += txt(
+        u,
+        y(a + '1') + Math.round(labelSize / 3),
+        a,
+        '#2f403a',
+        labelSize,
+      )
   for (let i = 0; i < n * 2; i++) {
     const p = address(i, 0)
     if (glow(p))
@@ -280,6 +296,7 @@ function draw() {
     s += '</g>'
   }
   svg.innerHTML = s
+  preview(null)
   pinControls()
 
   $('readout').textContent = point
@@ -370,7 +387,7 @@ function meter() {
     ? board.parts[0].v
     : Math.max(10, Math.ceil((Math.abs(val) * factor) / 10) * 10)
   $('meter').innerHTML = `<div class="display">
-  <div class="line"><small>${probe ? 'RED ' + probe + ' − ' + (black || 'V1−') : 'SOURCE CURRENT'}</small><small>DC ⎓</small></div>
+  <div class="line"><small>${probe ? 'RED ' + probe + ' − ' + (black || 'V1−') : 'SOURCE CURRENT'}</small><small id="proof" role="status">Simulated</small></div>
   <div class="line dialLine"><div class="digits">${val == null ? '— — —' : digits(val, factor)} <span>${unit}</span></div>
   <button id="scopeButton" aria-label="Toggle DC sweep" title="Compare current with reference" aria-expanded="${sweepOn}">${traceChart(false)}<small>DC sweep ${sweepOn ? '−' : '+'}</small></button></div>
   <div class="scale"><div style="width:${old}"></div></div>
@@ -391,6 +408,7 @@ function meter() {
   }
   $('reason').hidden = tool !== 'probe'
   if (tool === 'probe') explain()
+  document.dispatchEvent(new Event('bench-meter'))
 }
 function toggleScan(focus) {
   sweepOn = !sweepOn
@@ -654,8 +672,22 @@ function quiz() {
   )
 }
 function preview(plan) {
+  activePreview = plan
   const svg = $('board')
   svg.querySelector('#route')?.remove()
+  for (const button of document.querySelectorAll('[data-preview]')) {
+    const option = search?.plans[+button.dataset.preview]
+    const active = !!(
+      plan &&
+      option &&
+      plan.length === option.length &&
+      plan.every(
+        (step, i) => step.idx === option[i].idx && step.to === option[i].to,
+      )
+    )
+    button.setAttribute('aria-pressed', String(active))
+    button.textContent = active ? 'Tracing' : 'Trace'
+  }
   if (!plan) return
   const points = (p) => [
     79 + 56 * (col(p) - 1),
@@ -758,8 +790,9 @@ function diagnosis() {
       )
       .filter(Boolean)
     return `<div class="plan ${k === 0 ? 'leadPlan' : ''}">${k === 0 ? '<small>First repair to try</small>' : ''}<b>${plan.map((x) => info.label(x.idx) + ' ' + x.from + ' → ' + x.to).join(' · ')}</b>
-    <p>${term} moves to ${strip(m.to) % 2 ? 'lower' : 'upper'} strip ${destination}${mates.length ? ' with ' + mates.join(', ') : ''}. ${forecast.error ? forecast.error : currentText(forecast.amps * 1000) + ' after repair.'}</p>
-    <div class="row"><button data-preview="${k}" aria-label="Trace repair ${k + 1}">Trace</button><button class="${k === 0 ? 'primary' : ''}" data-plan="${k}">Apply ${plan.length} edit${plan.length === 1 ? '' : 's'}</button></div></div>`
+    <p>${term} moves to ${strip(m.to) % 2 ? 'lower' : 'upper'} strip ${destination}${mates.length ? ' with ' + mates.join(', ') : ''}.</p>
+    <div class="prediction"><span>Now <strong>${dc.error ? 'Fault' : currentText(dc.amps * 1000)}</strong></span><span aria-hidden="true">→</span><span>After repair <strong>${forecast.error || currentText(forecast.amps * 1000)}</strong></span></div>
+    <div class="row"><button aria-pressed="false" data-preview="${k}" aria-label="Trace repair ${k + 1}">Trace</button><button class="${k === 0 ? 'primary' : ''}" data-plan="${k}">Apply ${plan.length} edit${plan.length === 1 ? '' : 's'}</button></div></div>`
   })
   out += proposals[0]
   if (proposals.length > 1)
@@ -1004,7 +1037,7 @@ function pick(p) {
 }
 $('jump').onsubmit = (e) => {
   e.preventDefault()
-  const p = $('coord').value.trim().toUpperCase()
+  const p = $('coord').value.trim().toUpperCase() || cursor
   if (!holeList(board.size).includes(p)) {
     notice('Enter a hole from A1 to J' + board.size + '.')
     $('coord').select()
@@ -1153,6 +1186,7 @@ $('guide').onclick = () =>
 <h3>2 · Predict a reading</h3><p>For the divider, 5 V across two 1 kΩ resistors gives 2.5 mA. The midpoint should read 2.5 V. Try the same circuit with an open return.</p>
 <h3>3 · Repair by reasoning</h3><p>Move one end at a time. In Diagnose, alternatives prefer fewer edits, then jumper moves and shorter travel. Equivalent holes count. Challenge hides the suggestions until you ask. Selecting a different lesson starts over. Export first to keep work.</p>
 <h3>4 · Make a puzzle</h3><p>In Design, edit parts and lock the good reference. Introduce faults, export JSON and import on another device. Undo retains the last 100 board edits for this session.</p>
+<h3>5 · Keep your work</h3><p>In offline mode choose Export (under Tools on a phone). In the local Node lab, import that JSON and choose Lab book → Save new. Files contain the circuit and reference. Probe placement and private lesson history stay separate. No automatic saves.</p>
 <h3>Keyboard & limits</h3><p>Tab to the board, navigate with arrows and press Enter twice to move. Escape cancels. Parts also accepts precise coordinates. Use Zoom for larger targets, or type an address in the Pick field and press Enter for each endpoint.</p>
 <p>Sweep compares 50 static points from 0.1 to 5 V. Probe a point, pin it as COM and select another point to measure red minus COM. Use Replay to make a puzzle or save a run. Switches are ideal opens or ideal wires, fixed once the reference is set. Ideal wires and one DC supply. LEDs use a 1.8 V knee, 20 Ω slope and 100 MΩ leakage. No thermal effects, breakdown, timing, batteries or physical verification. Overload flags are exercise thresholds. Never use this model to approve hardware.</p>`,
   )
@@ -1264,9 +1298,30 @@ function randomize(v) {
   index = result.i
   start(result.b, 'challenge')
 }
-$('lesson').innerHTML = lessons
-  .map(([t], i) => '<option>0' + (i + 1) + ' · ' + t + '</option>')
-  .join('')
+function labelLessons() {
+  const compact = [
+    'First light',
+    'Half supply',
+    'Parallel',
+    'Reverse bias',
+    'Bridge',
+  ]
+  $('lesson').innerHTML = lessons
+    .map(([t], i) => {
+      const full = '0' + (i + 1) + ' · ' + t
+      return (
+        '<option aria-label="' +
+        full +
+        '">' +
+        (handheld.matches ? compact[i] : full) +
+        '</option>'
+      )
+    })
+    .join('')
+  $('lesson').selectedIndex = index
+}
+labelLessons()
+handheld.addEventListener('change', labelLessons)
 $('lesson').onchange = (e) => guided(e.target.selectedIndex)
 $('guided').onclick = () => guided(Math.max(0, index))
 $('challenge').onclick = () => randomize(Math.floor(Math.random() * 100000))
@@ -1289,7 +1344,9 @@ $('redo').onclick = () => restore(future, past)
 $('reset').onclick = () => start(original, mode, tab)
 $('zoom').onclick = () => {
   zoom = !zoom
-  render()
+  const route = activePreview
+  render(route ? $('hint').textContent : '')
+  if (route) preview(route)
   recenter()
 }
 function setInspector(open) {

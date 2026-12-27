@@ -49,6 +49,7 @@ The connected workbench uses a loopback Node 24.24.0 process on Linux. Tests bel
 |---|---|---|
 | `node service_test.js` | 158 HTTP requests with two profiles | Private saves, concurrent revision conflict, sharing, revocation, restart, expiry, rate and capacity limits, invalid boards, overload flags and a three-move fallback passed |
 | `python lab_test.py` | Node CLI, three profiles, a second tab, real process stop and restart | Recovered the saved circuit and measurement record. Stale profile detection, denied access, revocation during an open dialog, check sheet export and board transfer were exercised |
+| `python handoff_test.py` | Standalone file, two tabs in one profile, one touch profile | No HTTP from file mode, byte-identical JSON transfer, HTTP 409 on the stale write, revisions 2 and 1 restored separately after a process restart, access revoked on recheck |
 | `python parity.py` | 24 bridges, 30 LED networks, 60 challenge seeds | Maximum analytical discrepancy 1.34 × 10⁻¹⁵ V and 9.72 × 10⁻¹⁷ A. Across the seeded cases, browser and service agreed on readings, completion status of the search, route ordering and 161,633 candidates |
 | `node concurrency.js` | Two profiles sending 12 simultaneous 300-contact boards, each with a 60,000-candidate budget | One run completed 10 and returned busy for 2. Both book reads completed in 23 ms or less and a subsequent small check succeeded |
 
@@ -77,6 +78,7 @@ python workbench_test.py
 python instrument_test.py
 python browser_test.py
 python lab_test.py
+python handoff_test.py
 python parity.py
 python capture.py
 python showcase.py

@@ -221,7 +221,18 @@ function grade(board, request, reference) {
       sample &&
       ((hot === a && com === b) || (lesson === 4 && hot === b && com === a)),
     )
+    const feedback =
+      success || !red
+        ? null
+        : !sample
+          ? 'One probe has no defined voltage. Choose a contact connected to the circuit.'
+          : hot === com
+            ? 'Both probes are on the same net. That always reads zero. Measure two different nets to test this circuit.'
+            : hot === b && com === a
+              ? 'The probes are reversed. Swap red and COM to measure the requested polarity.'
+              : 'That voltage belongs to a different pair of nets. Follow the two contacts below.'
     task = {
+      feedback,
       text,
       // Suggest the labelled device itself where possible. Other contacts on
       // these same nets are equally valid readings.
@@ -270,7 +281,134 @@ function grade(board, request, reference) {
   }
 }
 
+// Closed-form reference for the five fixed exercises. Deliberately independent
+// of solve(), its net numbering, and values supplied by the browser.
+function referenceReading(lesson) {
+  if (lesson === 0 || lesson === 3) {
+    const r = lesson === 0 ? 330 : 220
+    const volts = (3.3 + (r * 1.8) / 20) / (1 + r / 20 + r / 1e8)
+    return {
+      volts,
+      amps: (3.3 - volts) / r,
+      reason:
+        'The resistor drops the supply voltage left over after the LED. Both carry the same current.',
+      formula: '(3.3 − V) / ' + r + ' = (V − 1.8) / 20 + V/10⁸',
+    }
+  }
+  return [
+    null,
+    {
+      volts: (5 * 1000) / 2000,
+      amps: 5 / 2000,
+      reason:
+        'The same current passes through both 1 kΩ resistors. Each takes half the supply voltage.',
+      formula: '5 V × 1 kΩ / (1 kΩ + 1 kΩ)',
+    },
+    {
+      volts: 3,
+      amps: (2 * 3) / 1000,
+      reason:
+        'Both branches see the entire supply. Each draws 3 mA, so the source supplies their sum.',
+      formula: '3 V / 1 kΩ + 3 V / 1 kΩ',
+    },
+    null,
+    {
+      volts: 5 / 2 - 5 / 2,
+      amps: (2 * 5) / 2000,
+      reason:
+        'The midpoints are different nets. Equal divider ratios put both at 2.5 V, so no current flows through R5.',
+      formula: '5 V × ½ − 5 V × ½',
+    },
+  ][lesson]
+}
+
+function experiment(board, lesson, result) {
+  const expected = referenceReading(lesson)
+  const close = (a, b) => Number.isFinite(a) && Math.abs(a - b) <= 1e-10
+  audit(
+    result.check.state === 'balanced' &&
+      close(result.sample.volts, expected.volts) &&
+      close(result.amps, expected.amps),
+  )
+  const seed = L.lesson(lesson),
+    initial = L.solve(seed)
+  const record = {
+    kind: 'faraday-experiment-v1',
+    lesson,
+    pins: L.pins(board.parts),
+    red: result.sample.red,
+    black: result.sample.black,
+    volts: result.sample.volts,
+    amps: result.amps,
+  }
+  const changes = []
+  L.pins(seed.parts).forEach((from, i) => {
+    if (from !== record.pins[i])
+      changes.push({ pin: L.inspect(seed).label(i), from, to: record.pins[i] })
+  })
+  return {
+    record,
+    expected,
+    changes,
+    initialAmps: initial.amps ?? null,
+    initialError: initial.error ?? null,
+    maxError: result.check.maxError,
+    task: result.task.text,
+  }
+}
+
+function reproduce(file) {
+  fields(file, ['kind', 'lesson', 'pins', 'red', 'black', 'volts', 'amps'])
+  const { lesson, pins, red, black, amps, volts } = file
+  requireInput(
+    file.kind === 'faraday-experiment-v1' &&
+      Number.isInteger(lesson) &&
+      lesson >= 0 &&
+      lesson < 5,
+    'Choose a guided experiment file exported from Lessons.',
+  )
+  const seed = L.lesson(lesson),
+    copy = structuredClone(seed)
+  requireInput(
+    Array.isArray(pins) &&
+      pins.length === 2 * copy.parts.length &&
+      pins.every((p) => typeof p === 'string'),
+    'The terminal list does not fit this lesson.',
+  )
+  requireInput(
+    typeof red === 'string' && red && typeof black === 'string' && black,
+    'Both probe positions are required.',
+  )
+  copy.parts.forEach((part, i) => {
+    part.p = pins.slice(i * 2, i * 2 + 2)
+  })
+  const board = boardInput(copy)
+  const result = grade(
+    board,
+    { lesson, red, black: black === 'V1−' ? '' : black },
+    seed,
+  )
+  requireInput(
+    result.matched && !result.error,
+    'The submitted wiring does not match the lesson.',
+  )
+  requireInput(
+    result.task.success,
+    result.task.feedback || 'The probes do not measure the assigned nets.',
+  )
+  requireInput(
+    Number.isFinite(volts) && Math.abs(volts - result.sample.volts) <= 1e-10,
+    'Recorded voltage differs from the recomputed voltage.',
+  )
+  requireInput(
+    Number.isFinite(amps) && Math.abs(amps - result.amps) <= 1e-10,
+    'Recorded current differs from the recomputed current.',
+  )
+  return experiment(board, lesson, result)
+}
+
 function evaluate({ action, input, shared }) {
+  if (action === 'reproduce') return reproduce(input)
   if (action === 'publish') return L.checkPuzzle(boardInput(input))
   if (action === 'save') return boardInput(input)
   fields(input, ['board', 'lesson', 'shared', 'red', 'black'])
@@ -289,7 +427,11 @@ function evaluate({ action, input, shared }) {
     )
   const reference =
     shared || (input.lesson !== undefined ? L.lesson(input.lesson) : null)
-  return grade(boardInput(input.board), input, reference)
+  const board = boardInput(input.board)
+  const result = grade(board, input, reference)
+  if (result.task?.success)
+    result.experiment = experiment(board, input.lesson, result)
+  return result
 }
 if (parentPort)
   parentPort.on('message', (job) => {

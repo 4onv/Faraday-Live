@@ -84,8 +84,8 @@ def make(tmp):
             stage.evaluate("""([label,text,n])=>{
               document.querySelector('strong').textContent=label
               document.querySelector('aside div').textContent=text
-              document.querySelector('span').textContent=String(n).padStart(2,'0')+' / 19'
-              document.querySelector('i').style.width=n/19*100+'%'
+              document.querySelector('span').textContent=String(n).padStart(2,'0')+' / 20'
+              document.querySelector('i').style.width=n/20*100+'%'
             }""",[label,text,scene])
             assert stage.evaluate("document.querySelector('aside div').getBoundingClientRect().bottom<1021"),label
         def frame(seconds=8,duo=False):
@@ -99,7 +99,9 @@ def make(tmp):
                 const f=document.createElement('figure')
                 if(urls.length===2){
                   const label=document.createElement('figcaption')
-                  label.textContent=i===0?'Profile A   /   Author':'Profile B   /   Student'
+                  label.textContent=document.querySelector('span').textContent.startsWith('09')?
+                    (i===0?'Profile A   /   Student':'Profile B   /   Reviewer'):
+                    (i===0?'Profile A   /   Author':'Profile B   /   Student')
                   f.append(label)
                 }
                 const img=new Image()
@@ -149,12 +151,25 @@ def make(tmp):
             caption('From a repair to an experiment',
                     'The server checks the lesson reference and assigns a measurement. Put red on the anode and use the supply return as COM.')
             click('#verify');desktop.wait_for_selector('#tryTest');frame(4)
-            click('#tryTest');pin('E9')
-            expect(desktop.locator('#meter')).to_contain_text('1.886');frame(4)
+            click('#tryTest');desktop.wait_for_selector('#locator');frame(2);pin('E9')
+            expect(desktop.locator('#meter')).to_contain_text('1.886');frame(2)
             caption('Check the reading',
                     'The server resolves both probes, checks current balance and records 1.886 V in SQLite. The browser never submits a grade.')
             click('#verify');desktop.wait_for_selector('#showCourse');frame(3)
-            click('#showCourse');expect(desktop.locator('.measured')).to_contain_text('1.886');frame(3)
+            click('#showStudy');desktop.wait_for_selector('#exportExperiment');frame(5)
+            caption('Reproduce the experiment',
+                    'A teacher opens the exported file in a second profile. The server rebuilds the circuit and compares the reading with a separate formula.')
+            with desktop.expect_download() as export:
+                click('#exportExperiment')
+            phone.goto(origin)
+            phone.tap('#bookButton');phone.wait_for_selector('#spaceName');phone.tap('#courseTab')
+            phone.set_input_files('#reviewFile',dict(name='lesson.json',mimeType='application/json',
+                                  buffer=Path(export.value.path()).read_bytes()))
+            phone.tap('#reviewForm button')
+            expect(phone.locator('.stamp')).to_contain_text('File reproduced')
+            expect(phone.locator('#courseTab')).to_contain_text('0/5')
+            frame(6,True)
+            phone.tap('#shut')
             click('#shut');expect(desktop.locator('#proof')).to_contain_text('Server verified');frame(2)
             caption('Try a different reference point',
                     'Pin A1 at 3.300 V as COM. E9 now reads −1.414 V. The circuit is unchanged. The reference point changed.')
@@ -208,7 +223,7 @@ def make(tmp):
             caption('Faraday-Live   /   HTML · SVG · JavaScript · Node · SQLite',
                     'ChatGPT and Codex generated the interface, solver, backend, tests and demo scripts. This is a virtual DC model for learning.')
             click('#shut');click('#guided');lesson(0);pin('D8');pin('A9');click('#measure');pin('E9');frame()
-            assert scene==19 and sum(d for _,d in frames)==152
+            assert scene==20 and sum(d for _,d in frames)==160
             assert not errors,errors
         finally:
             browser.close()
@@ -216,7 +231,7 @@ def make(tmp):
     manifest=Path(tmp)/'list.txt'
     manifest.write_text(''.join(f"file '{name}'\nduration {d}\n" for name,d in frames)+f"file '{frames[-1][0]}'\n")
     subprocess.run(['ffmpeg','-loglevel','error','-y','-f','concat','-safe','0','-i',str(manifest),
-                    '-vf','fps=12,format=yuv420p','-t','152','-c:v','libx264','-threads','3',
+                    '-vf','fps=12,format=yuv420p','-t','160','-c:v','libx264','-threads','3',
                     '-preset','veryfast','-movflags','+faststart','Faraday-Live-demo.mp4'],check=True)
 
 if __name__=='__main__':

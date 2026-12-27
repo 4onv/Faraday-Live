@@ -380,6 +380,11 @@ function launch({ file, port = 0, clock = Date.now, limit = 120 } = {}) {
       return { deleted: true }
     }
     if (route === '/api/book' && method === 'GET') return book(owner)
+    if (route === '/api/reproduce' && method === 'POST') {
+      const study = await pool.run({ action: 'reproduce', input: body })
+      requireSession(owner)
+      return study
+    }
     if (route === '/api/check' && method === 'POST') {
       expect(body && typeof body === 'object', 400, 'Submit a board.')
       const link = body.shared
@@ -398,7 +403,11 @@ function launch({ file, port = 0, clock = Date.now, limit = 120 } = {}) {
         if (result.matched && !result.error) {
           if (body.lesson !== undefined) {
             const reading = result.task.success
-              ? JSON.stringify({ ...result.sample, at: clock() })
+              ? JSON.stringify({
+                  ...result.sample,
+                  at: clock(),
+                  record: result.experiment.record,
+                })
               : null
             query(`INSERT INTO progress VALUES(?,?,?,?)
               ON CONFLICT(owner,lesson) DO UPDATE SET measurement=COALESCE(excluded.measurement,measurement)`).run(

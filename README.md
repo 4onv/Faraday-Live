@@ -8,6 +8,8 @@ A student builds a series circuit and the LED stays dark. The blue jumper misses
 
 ![Faraday-Live shows the first ranked repair on the actual breadboard.](docs/bench.png)
 
+[Judge checklist and two-minute walkthrough](JUDGES.md) · [Sample experiment](docs/First-light.json) · [Instructor report](docs/First-light.txt)
+
 ## Start the full lab
 
 [Download the source ZIP](https://github.com/4onv/Faraday-Live/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing **service.js**. Use Node 24 LTS and a recent browser.
@@ -39,6 +41,14 @@ Keyboard users can tab to the board and use arrows, Enter or Space, and Escape. 
 <img src="docs/mobile.png" width="295" alt="A phone showing the probe, board, meter and large pin controls"> <img src="docs/receipt.png" width="295" alt="Verified student measurement on the local check sheet">
 
 [Balanced bridge preview](docs/bridge.png) · [Engineering notes](ENGINEERING.md) · [Original LED lab](classic.html)
+
+## Reproduce a student experiment
+
+After a successful guided measurement, choose **View evidence**. The sheet compares the starting and final source currents, lists changed terminals and checks the solver against an independent formula. Choose **Experiment JSON** to export the placements, probe pair and observations. **Text report** gives a teacher-readable explanation. Reopen the latest successful record through **Lab book → Lessons → Evidence**.
+
+In another profile, open **Lab book → Lessons**, select the experiment and choose **Recheck file**. The service rebuilds the lesson and recomputes the result without changing the open board or awarding progress. Try [the included example](docs/First-light.json). Its jumper ends at A9 instead of the proposed D9. Both share E9’s strip.
+
+<img src="docs/aim-390.png" width="295" alt="A crosshair aims at E9 before the student takes a measurement"> <img src="docs/evidence-390.png" width="295" alt="The reviewer compares the solver with the LED equation and sees the changed endpoint">
 
 ## What the repair proves
 
@@ -74,6 +84,7 @@ node test.js
 node verify.js
 node audit.js
 node service_test.js
+node experiment_audit.js
 node concurrency.js
 python -m pip install playwright
 python -m playwright install chromium
@@ -83,6 +94,7 @@ python instrument_test.py
 python browser_test.py
 python lab_test.py
 python handoff_test.py
+python experiment_test.py
 python parity.py
 python capture.py
 python showcase.py
@@ -92,7 +104,7 @@ Alternatively set CHROME to a compatible Chromium executable. Set AXE to the loc
 
 ## Demo narrative
 
-The silent **2:32** walkthrough uses 19 captioned sequences of actual browser states. It starts with the division and the missed jumper. Two valid repairs lead to a checked voltage reading. The bridge demonstrates why two distinct nets can measure 0 V apart. An author then creates a fault, saves it, restarts the Node process and shares it. A second browser profile solves it using touch controls. The owner sees one solve and revokes the link. The final caption discloses AI use.
+The silent **2:40** walkthrough uses 20 captioned sequences of actual browser states. It starts with the division and the missed jumper. Two valid repairs lead to a checked voltage reading. A second profile reproduces the experiment from the exported JSON. The bridge demonstrates why two distinct nets can measure 0 V apart. An author then creates a fault, saves it, restarts the Node process and shares it. A second browser profile solves it using touch controls. The owner sees one solve and revokes the link. The final caption discloses AI use.
 
 The [Cosmo Hacks requirements](https://cosmohacks.devpost.com/) and [builder guide](https://www.cosmohacks.com/builder-guide.html) call for a public code repository and a judge-accessible 2–3 minute video with the division at the start. Generating the local file leaves hosting and Devpost submission to the entrant.
 

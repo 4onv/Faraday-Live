@@ -35,6 +35,7 @@
     epoch = 0,
     busy = false,
     active = 'shelf',
+    taskBoard = null,
     lastTask = null
   const escapeText = (s) =>
     String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
@@ -312,7 +313,55 @@
       conflict = false
     }
   })
+  // A locator only aims the cursor. Students still place both probes.
+  $('jump').insertAdjacentHTML(
+    'beforebegin',
+    '<button id="findPoint" hidden></button>',
+  )
+  function locateTarget() {
+    $('locator')?.remove()
+    const find = $('findPoint')
+    find.hidden = true
+    if (board !== taskBoard) lastTask = null
+    if (!lastTask || tool !== 'probe') return
+    const needCOM =
+      lastTask.black !== 'V1−' &&
+      (!black || netFor(black) !== netFor(lastTask.black))
+    const address = needCOM ? lastTask.black : lastTask.red
+    if (probe && netFor(probe) === netFor(address)) return
+    const hole = $('board').querySelector(
+      '[data-hole="' + address + '"] circle',
+    )
+    if (!hole) return
+    const x = hole.getAttribute('cx'),
+      y = hole.getAttribute('cy')
+    $('board').insertAdjacentHTML(
+      'beforeend',
+      `<g id="locator" pointer-events="none" aria-hidden="true" transform="translate(${x} ${y})">
+      <g fill="none" stroke-width="4">
+      <circle r="19" stroke="#fff" stroke-width="7"/>
+      <circle r="19" stroke="${needCOM ? '#133239' : '#bb341b'}" stroke-dasharray="22 8"/>
+      <path d="M-26 0h10M16 0h10" stroke="#133239"/>
+      </g></g>`,
+    )
+    find.dataset.address = address
+    find.hidden = false
+    find.textContent = 'Find ' + address
+    find.onclick = () => {
+      cursor = address
+      focusCell(cursor)
+      recenter()
+      notice(
+        'Aimed at ' +
+          address +
+          '. Press Enter or Read' +
+          (needCOM ? ', then Pin as COM.' : ', then Check circuit.'),
+      )
+    }
+  }
+  document.addEventListener('bench-meter', locateTarget)
   function refreshAssignment() {
+    locateTarget()
     if (share) {
       $('title').textContent = share.name
       $('mission').textContent =
@@ -552,21 +601,134 @@
     }
   })
 
+  // This view only consumes server-derived values. Files go to the bounded
+  // worker before any labels or probe positions are shown to the reviewer.
+  function experimentPage(study, reviewed = false) {
+    tabView('course')
+    const {
+      record,
+      expected,
+      changes,
+      initialAmps,
+      initialError,
+      maxError,
+      task,
+    } = study
+    const n = record.lesson + 1
+    const name = lessons[record.lesson][0]
+    const start = initialError ? 'Short' : currentText(initialAmps * 1000)
+    const finish = currentText(record.amps * 1000)
+    const probes = record.red + ' − ' + record.black
+    const measured = volts(record.volts)
+    const moves = changes.map((c) => c.pin + '   ' + c.from + ' → ' + c.to)
+    const subtitle = reviewed ? 'File reproduced' : 'Measurement recorded'
+    const compare = [
+      ['Probe difference', measured, volts(expected.volts)],
+      ['Source current', finish, currentText(expected.amps * 1000)],
+    ]
+    const note =
+      'Rechecks the final wiring and probes. This file cannot establish authorship or the sequence of edits.'
+    page.innerHTML = `<section class="slip experiment">
+      <div class="line"><small>EXP / 0${n}</small><small class="stamp">✓ ${subtitle}</small></div>
+      <h3 tabindex="-1" id="studyTitle">${name}</h3>
+      <div class="samplePlate">
+        <small>RED ${record.red} &nbsp; − &nbsp; COM ${record.black}</small>
+        <strong>${measured}</strong>
+        <span>Source &nbsp; ${start} → ${finish}</span>
+      </div>
+      <h4>Changes from the starting circuit</h4>
+      <div class="deltas">${moves.map((s) => '<div>' + s + '</div>').join('')}</div>
+      <h4>Why the reading fits</h4>
+      <p>${expected.reason}</p><code>${expected.formula}</code>
+      <table aria-label="Solver and independent calculation"><thead><tr><th scope="col">Quantity</th><th scope="col">Solver</th><th scope="col">Formula</th></tr></thead>
+      <tbody>${compare.map(([title, v, w]) => '<tr><th scope="row">' + title + '</th><td>' + v + '</td><td>' + w + '</td></tr>').join('')}</tbody></table>
+      <p class="finePrint">Largest node imbalance &nbsp; ${maxError.toExponential(2)} A</p>
+      <div class="row"><button id="exportExperiment" class="primary">Experiment JSON ↓</button><button id="teacherReport">Text report ↓</button></div>
+      <p class="finePrint">${note}</p><button id="backCourse">Back to lessons</button>
+    </section>`
+    $('exportExperiment').onclick = () =>
+      download(record, 'Faraday-experiment-0' + n + '.json')
+    $('teacherReport').onclick = () => {
+      const lines = [
+        'Faraday-Live   /   Guided experiment 0' + n,
+        '',
+        name,
+        task,
+        '',
+        subtitle,
+        'Virtual DC model   /   ' + probes + '   ' + measured,
+        'Source current   ' + start + ' → ' + finish,
+        initialError || '',
+        'Final placement changes from the lesson start',
+        ...moves,
+        '',
+        'Comparison   /   solver   /   independent formula',
+        ...compare.map((row) => row.join('   /   ')),
+        expected.formula,
+        expected.reason,
+        'Largest node imbalance   ' + maxError.toExponential(2) + ' A',
+        '',
+        'Reproduce with Lab book → Lessons → Recheck file using the accompanying experiment JSON.',
+        note,
+        'No hardware measurement or safety assessment.',
+      ]
+      download(lines.join('\n'), 'Faraday-report-0' + n + '.txt', 'text/plain')
+    }
+    $('backCourse').onclick = course
+    // A pending operation makes the contents inert until its finally block.
+    requestAnimationFrame(() => {
+      if (root.open && document.activeElement !== $('studyTitle'))
+        $('studyTitle')?.focus({ preventScroll: true })
+    })
+  }
+  function reproduce(read) {
+    operate(async (alive) => {
+      mark('Rebuilding the circuit and checking the measurements…')
+      const record = await read()
+      if (!alive()) return
+      const data = await api('reproduce', 'POST', record)
+      if (alive()) experimentPage(data, true)
+    })
+  }
   function course() {
     tabView('course')
     page.innerHTML = `<h3>Measurement record</h3>
-      <p>Repair the circuit, then check it here. Put the probes on the requested nets and check again. A filled contact marks a reading verified by the local service.</p>
+      <p>Repair the circuit, then check the assigned probes. Open Evidence to export a completed experiment.</p>
+      <form class="reviewFile" id="reviewForm">
+      <label for="reviewFile">Reproduce an experiment</label>
+      <p class="finePrint">Choose experiment JSON. Rechecking leaves your board and lesson record unchanged.</p>
+      <input type="file" accept=".json" required id="reviewFile">
+      <button>Recheck file</button></form>
       <ol class="records">${lessons
         .map(([name], lesson) => {
           const row = state.progress.find((x) => x.lesson === lesson)
           const m = row?.measurement
           return `<li class="${m ? 'measured' : row ? 'wired' : ''}">
         <div><small>0${lesson + 1} / ${m ? 'Measured' : row ? 'Wired' : 'Open'}</small>
-        <h3>${name}</h3><p>${m ? escapeText(m.red + ' − ' + m.black + ' · ' + volts(m.volts)) : row ? 'Probe reading still needed' : 'No verified circuit yet'}</p></div>
+        <h3>${name}</h3><p>${m ? escapeText(m.red + ' − ' + m.black + ' · ' + volts(m.volts)) : row ? 'Probe reading still needed' : 'No verified circuit yet'}</p>${m?.record ? '<button data-study="' + lesson + '">Evidence</button>' : ''}</div>
         <button data-lesson="${lesson}">${row ? 'Retry' : 'Start'}</button></li>`
         })
         .join('')}</ol>
       <p>Starting a lesson resets the board. Save your wiring first.</p>`
+    $('reviewForm').onsubmit = (e) => {
+      e.preventDefault()
+      const file = $('reviewFile').files[0]
+      reproduce(async () => {
+        if (!file || file.size > 32768)
+          throw Error('Choose experiment JSON up to 32 KiB.')
+        try {
+          return JSON.parse(await file.text())
+        } catch {
+          throw Error('Cannot read this experiment. Choose valid JSON.')
+        }
+      })
+    }
+    for (const button of page.querySelectorAll('[data-study]')) {
+      const record = state.progress.find(
+        (s) => s.lesson === +button.dataset.study,
+      ).measurement.record
+      button.onclick = () => reproduce(() => record)
+    }
     for (const button of page.querySelectorAll('[data-lesson]'))
       button.onclick = () => {
         guided(+button.dataset.lesson)
@@ -591,19 +753,22 @@
       const r = report.result
       const disagreement = recordCheck(key, r)
       const route = r.repair?.plans[0]
-      const heading = disagreement
-        ? 'Reading differs from browser'
-        : r.error
-          ? 'DC unresolved'
-          : r.matched == null
-            ? 'Free circuit'
-            : !r.matched
-              ? 'Connection fault'
-              : r.task?.success
-                ? 'Reading verified'
-                : 'Wiring verified'
+      const heading = r.task?.feedback
+        ? 'Check probe placement'
+        : disagreement
+          ? 'Reading differs from browser'
+          : r.error
+            ? 'DC unresolved'
+            : r.matched == null
+              ? 'Free circuit'
+              : !r.matched
+                ? 'Connection fault'
+                : r.task?.success
+                  ? 'Reading verified'
+                  : 'Wiring verified'
       const task = r.task
       if (task) {
+        taskBoard = board
         lastTask = task.success ? null : task
         refreshAssignment()
         if (task.success) {
@@ -653,7 +818,7 @@
         ${
           task
             ? `<section class="nextTest"><small>${step ? 'Wiring saved / probe task' : 'Measurement saved'}</small>
-        <p>${task.text}</p>${step ? '<b>Red ' + task.red + ' · COM ' + task.black + '</b><p>Equivalent contacts count. Then select Check circuit again.</p><button id="tryTest">Go to probes</button>' : '<button id="showCourse">View lesson record</button>'}</section>`
+        <p>${task.text}</p>${task.feedback ? '<p class="warn">' + escapeText(task.feedback) + '</p>' : ''}${step ? '<b>Red ' + task.red + ' · COM ' + task.black + '</b><p>Equivalent contacts count. Then select Check circuit again.</p><button id="tryTest">Go to probes</button>' : '<div class="row"><button class="primary" id="showStudy">View evidence</button><button id="showCourse">Lesson record</button></div>'}</section>`
             : ''
         }
         ${share && r.matched && !r.error ? '<p>Solution counted once for this profile.</p>' : ''}
@@ -662,12 +827,19 @@
         <button id="saveReport">Export report ↓</button></section>`
       window.getSelection()?.removeAllRanges()
       if ($('showCourse')) $('showCourse').onclick = course
+      if ($('showStudy'))
+        $('showStudy').onclick = () => experimentPage(r.experiment)
       if ($('tryTest'))
         $('tryTest').onclick = () => {
           root.close()
           $('measure').click()
           if (task.black === 'V1−' && black) $('ground').click()
           lastTask = task
+          if (!probe && !$('findPoint').hidden) {
+            cursor = $('findPoint').dataset.address
+            pinControls()
+            recenter()
+          }
           notice(
             'Red ' +
               task.red +

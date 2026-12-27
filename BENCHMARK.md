@@ -84,6 +84,12 @@ These are six samples on a shared cloud machine. An earlier development pass out
 
 The release browser run of `handoff_test.py` transferred the standalone JSON byte for byte, received HTTP 409 on the second tab's stale update and preserved both edits. The visible page noticed a service stop after 10.357 s on its 15 s status poll. Restart to displaying both saved circuits took 230 ms in that run. Both snapshots were re-exported and compared byte for byte. A second Chromium profile could solve the shared copy, could not list the private saves and lost permission to recheck when the owner revoked the link. Both profiles used one computer. No separate device or network service was used.
 
+## Experiment review regression
+
+`node experiment_audit.js` runs a fresh in-memory HTTP service with a student and reviewer. It compares all five lessons to fixed independent voltage and current fixtures, including an equivalent jumper location, a reversed passive resistor and a bridge measurement in reverse order. It verifies that two contacts on one net fail the bridge task despite a zero reading. The 77 requests include 56 expected rejections, covering missing authentication, unknown fields, invalid placements and incorrect probe or numeric claims. The reviewer’s private index remains identical before and after.
+
+`python experiment_test.py` starts the CLI with a temporary file-backed database. It exercises a short, repairs a different open circuit, tries an occupied hole, measures the wrong net and corrects it. The resulting First light JSON is 196 bytes. After restart the saved record exports byte for byte. Another profile rejects malformed JSON and a modified voltage, reproduces the original and exports a text summary while retaining zero lesson progress. The script uses keyboard input at 1440 pixels and touch emulation at 390 and 320 pixels. Set CAPTURE to a writable output directory to retain screenshots and the example files. The earlier 175-minute run predates this review endpoint.
+
 ## Reproduction
 
 Run from the source root.
@@ -93,6 +99,7 @@ node verify.js
 node audit.js
 node test.js
 node service_test.js
+node experiment_audit.js
 node concurrency.js
 python bundle.py
 python workbench_test.py
@@ -100,6 +107,7 @@ python instrument_test.py
 python browser_test.py
 python lab_test.py
 python handoff_test.py
+python experiment_test.py
 python parity.py
 python capture.py
 python showcase.py

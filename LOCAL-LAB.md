@@ -35,6 +35,16 @@ The worker runs the same deterministic DC and search engine as the browser. It a
 
 For a matched lesson the server assigns actual test points on the submitted board. Electrically equivalent holes count. In the bridge lesson, measuring one net against itself also gives 0 V, so the service requires both distinct R5 nets. The service verifies a submitted state. It cannot prove who made the moves or whether the user consulted an answer.
 
+## Reproducible guided experiments
+
+When a guided probe task succeeds, the worker also evaluates a closed-form reference for that lesson. Both the computed voltage and current must match the independent calculation within 10⁻¹⁰ V and 10⁻¹⁰ A respectively. SQLite keeps the last successful record for each lesson in its existing measurement JSON. Earlier saved readings without a record remain readable. Repeat the measurement to obtain an export. A subsequent failed or wiring-only check leaves the last successful measurement intact.
+
+The [example](docs/First-light.json) uses the versioned `faraday-experiment-v1` format. It contains a zero-based lesson number, a flat array of pin addresses in canonical component order, red and black contacts (V1− for default COM), voltage in volts and source current in amperes. The fixed lesson supplies part IDs, values, reference and dimensions. The record contains no profile, share capability, timestamp or claimed grade. Experiment files are distinct from board imports, move histories and general diagnostic exports.
+
+A read-only review sends this record to the worker. It rebuilds the placements, rejects duplicate or invalid contacts and noncanonical fields, checks reference topology, probe nets, branch laws and node balance, and compares both claimed values against the recomputed quantities with the same absolute tolerances. The teacher sees fresh calculations and net changes from the original lesson. The review leaves saved work, progress and solve counts untouched. This is a consistency check. The file is editable and does not authenticate a student or document the exact edit history.
+
+The LED comparison solves (supply − V) / R = (V − 1.8) / 20 + V / 10⁸ on the forward branch, including modeled leakage. The divider uses a resistance ratio, parallel loads use summed branch currents, and the balanced bridge uses equal midpoint voltages. These five formulas apply only to the fixed lessons. Custom designs retain normal DC, graph and balance checks.
+
 ## HTTP contract
 
 All paths below start with `/api`. Use the exact printed origin. Send `X-Faraday: bench-v1` on every request, an Origin matching the service on writes, and JSON with a known content length on non-GET methods. The app keeps its HttpOnly cookie in the browser. It also echoes the non-secret profile tag from session initialization in `X-Faraday-Profile` to prevent a stale tab from writing after profile replacement. A tag alone cannot authenticate a request.
@@ -44,6 +54,7 @@ All paths below start with `/api`. Use the exact printed origin. Send `X-Faraday
 | POST /session | `{}` | Initialize or reopen the browser's profile, returning expiry, saves and progress |
 | GET /book | — | Current private index and lesson milestones |
 | POST /check | `{board, lesson?, shared?, red?, black?}` | Recomputed readings, errors, netlist, mismatch list, checked repairs and progress. Use a zero-based lesson or shared ID, never both |
+| POST /reproduce | Guided experiment JSON | Rechecked measurements, independent result, source before repair, endpoint differences and imbalance. No grade or save is written |
 | POST /workspaces | `{name, board}` | 201, private circuit at revision 1 and the updated book |
 | GET /workspaces/:id | — | Owner's JSON snapshot |
 | PUT /workspaces/:id | `{name, board, revision}` | Replace a matching revision, clear sharing and advance revision |

@@ -415,3 +415,180 @@
     display: none;
   }
 }
+
+/* A two-probe reading and a parallel column of independent calculations. */
+#paper .stamp {
+  color: #165641;
+  letter-spacing: 0.025em;
+}
+.experiment .samplePlate {
+  background: #102d27;
+  border-radius: 8px;
+  padding: 13px 16px;
+  margin: 12px 0 16px;
+  color: #e9f6ef;
+  font: 600 13px/1.35 var(--mono);
+  background-image: repeating-linear-gradient(
+    90deg,
+    #5a887f 0 1px,
+    transparent 1px 9px
+  );
+  background-size: 100% 5px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+#paper .samplePlate small {
+  color: #bfe2d9;
+}
+.samplePlate strong {
+  display: block;
+  color: #bcff57;
+  font: 500 clamp(30px, 6vw, 43px)/1.16 var(--mono);
+  letter-spacing: -0.045em;
+  margin: 3px 0;
+}
+.experiment h4 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+.experiment code,
+.deltas {
+  display: block;
+  font: 600 13px/1.6 var(--mono);
+  color: #124d41;
+}
+.deltas {
+  white-space: pre-wrap;
+  padding-block: 4px;
+  border-block: 1px dashed #a1b0a9;
+}
+.experiment table {
+  border-collapse: collapse;
+  margin: 12px 0 4px;
+  width: 100%;
+  font: 600 13px var(--mono);
+  text-align: right;
+}
+.experiment th,
+.experiment td {
+  border-bottom: 1px solid #bcc7c1;
+  padding: 7px 0;
+}
+.experiment th:first-child {
+  text-align: left;
+  font: 500 13px system-ui;
+}
+.experiment td:last-child {
+  color: #12624d;
+}
+.experiment td {
+  white-space: nowrap;
+  padding-left: 5px;
+}
+#paper .experiment .row {
+  margin-block: 10px;
+  flex-wrap: wrap;
+}
+#paper .experiment .row button {
+  flex: auto;
+}
+#paper .reviewFile {
+  border-block: 1px solid #adc0b4;
+  padding: 9px 0;
+  margin-top: 12px;
+}
+#paper .reviewFile label {
+  display: block;
+  font-weight: 700;
+}
+#paper .reviewFile input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 5px 0;
+  font-size: 13px;
+}
+#paper .reviewFile button {
+  min-height: 41px;
+}
+#paper .records [data-study] {
+  margin-top: 5px;
+  padding: 6px 10px;
+  background: #184337;
+  color: white;
+  min-height: 39px;
+}
+#paper .nextTest .row {
+  flex-wrap: wrap;
+}
+#paper .nextTest .warn {
+  color: #853601;
+  font-weight: 650;
+}
+@media (max-width: 380px) {
+  .experiment table,
+  .experiment th:first-child {
+    font-size: 11px;
+  }
+  #paper .experiment .stamp {
+    font-size: 10px;
+  }
+  .experiment .samplePlate {
+    padding: 11px 9px;
+    font-size: 11px;
+  }
+  #paper .experiment .row button {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .experiment .samplePlate strong {
+    animation: settleReading 0.28s ease-out;
+  }
+  @keyframes settleReading {
+    from {
+      opacity: 0.25;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+#findPoint {
+  margin: 3px 7px 3px auto;
+  padding: 6px 10px;
+  min-height: 38px;
+  white-space: nowrap;
+  background: #d6f4ea;
+  border: 1px solid #a6cbbb;
+  color: #10352f;
+}
+@media (max-width: 480px) {
+  #findPoint {
+    font-size: 12px;
+  }
+  #pinPad:has([aria-expanded='true']) + .entry #findPoint {
+    display: none;
+  }
+  .experiment code {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #locator > g {
+    animation: locatePin 0.36s cubic-bezier(0.23, 0.79, 0.3, 1);
+  }
+  @keyframes locatePin {
+    from {
+      opacity: 0.3;
+      transform: scale(1.8);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}

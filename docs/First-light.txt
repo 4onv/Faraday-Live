@@ -1,0 +1,22 @@
+Faraday-Live   /   Guided experiment 01
+
+First light
+Measure the LED anode relative to the negative supply.
+
+File reproduced
+Virtual DC model   /   E9 − V1−   1.886 V
+Source current   0.000 mA → 4.286 mA
+
+Final placement changes from the lesson start
+W2.2   D8 → A9
+
+Comparison   /   solver   /   independent formula
+Probe difference   /   1.886 V   /   1.886 V
+Source current   /   4.286 mA   /   4.286 mA
+(3.3 − V) / 330 = (V − 1.8) / 20 + V/10⁸
+The resistor drops the supply voltage left over after the LED. Both carry the same current.
+Largest node imbalance   1.04e-17 A
+
+Reproduce with Lab book → Lessons → Recheck file using the accompanying experiment JSON.
+Rechecks the final wiring and probes. This file cannot establish authorship or the sequence of edits.
+No hardware measurement or safety assessment.

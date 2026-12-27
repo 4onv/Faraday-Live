@@ -83,7 +83,7 @@ handheld.addEventListener('change', () => {
   draw()
   if (route) preview(route)
   // draw() labels a single node. Restore the differential reading as well.
-  if (probe) meter()
+  if (tool === 'probe') meter()
   if (handheld.matches && !probe && selected < 0)
     $('readout').textContent = $('brief').textContent
   recenter()
@@ -1190,10 +1190,10 @@ $('guide').onclick = () =>
 <h3>Keyboard & limits</h3><p>Tab to the board, navigate with arrows and press Enter twice to move. Escape cancels. Parts also accepts precise coordinates. Use Zoom for larger targets, or type an address in the Pick field and press Enter for each endpoint.</p>
 <p>Sweep compares 50 static points from 0.1 to 5 V. Probe a point, pin it as COM and select another point to measure red minus COM. Use Replay to make a puzzle or save a run. Switches are ideal opens or ideal wires, fixed once the reference is set. Ideal wires and one DC supply. LEDs use a 1.8 V knee, 20 Ω slope and 100 MΩ leakage. No thermal effects, breakdown, timing, batteries or physical verification. Overload flags are exercise thresholds. Never use this model to approve hardware.</p>`,
   )
-function download(data, filename) {
+function download(data, filename, type = 'application/json') {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(data)], { type: 'application/json' }),
+    new Blob([type === 'text/plain' ? data : JSON.stringify(data)], { type }),
   )
   a.download = filename
   a.click()

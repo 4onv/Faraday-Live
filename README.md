@@ -1,40 +1,62 @@
-<img src="Faraday-Live.png" alt="Faraday-Live" width="320">
+<img src="Faraday-Live.png" alt="Faraday-Live" width="300">
 
-# Find the missing connection
+# One hole off
 
-A virtual breadboard lab for students learning why a circuit that looks right can still be open. Built for Cosmo Hacks 2026, College/University division.
+A student builds a series circuit and the LED stays dark. The blue jumper misses the anode by one strip. Find that break, try a different hole from the suggested one, and measure what changes.
 
-## Try it offline
+**Faraday-Live** is a local, interactive DC breadboard workbench for introductory electronics students. Cosmo Hacks 2026 · College/University division.
 
-Extract the source archive and open **index.html** in a browser. No install, account, keys or network access required. Alternatively run `python -m http.server 8000 --bind 127.0.0.1` and open http://127.0.0.1:8000.
+![Probe E9 on the corrected board. Green marks the entire connected net.](docs/probe.png)
 
-1. Pick the blue endpoint at D8. The green highlight shows its entire electrical network.
-2. Tap E9 to see why it cannot accept another wire. Try D9 instead.
-3. Undo and try A9. It works because holes A–E on the same column share a metal strip.
-4. Select Broken return, Bypassed resistor or Supply short. Use the suggested move, or use the six dropdowns to test your own wiring.
+## Start in a minute
 
-## How it works
+Download this repository as a ZIP, extract it, and open **index.html**. A current browser with structuredClone and SVG support is sufficient. No package install, account, API keys, upload, or server needed. For localhost, run `python -m http.server 8000 --bind 127.0.0.1` and visit http://127.0.0.1:8000.
 
-The 120-hole SVG board has 24 independent strips. The centre gap separates A–E from F–J. Fixed terminals represent supply positive (A1), resistor (C4 and C7), LED (E9 and F9) and supply negative (J12). Only the jumper ends move.
+1. **Move** the blue end at D8. Try E9. The editor rejects an occupied contact and keeps the selection. Try A9 instead. The LED lights and the meter reads 4.286 mA.
+2. **Measure** E9. Its net reads approximately 1.886 V relative to the negative supply terminal. The graph shows both LED pins, the supply, resistor and wire ends. Vertical lines are nets. Only dots indicate connections.
+3. **Undo** and inspect **Diagnose**. Trace a ranked edit before applying it. D9 and A9 both share E9’s metal strip. Compare your answer with the lesson question.
+4. Select **Challenge → Shuffle** and enter seed **421**. The current alone cannot prove the topology is correct. Compare intended nets, probe the board and optionally reveal two levels of help.
+5. Choose **Design** to copy the current wiring. Edit components, create a blank board or resize it. Once you have a reference, select **Set reference**, introduce faults and export the exercise. Import the JSON on a different device. Export before switching modes or reloading.
 
-Each edit rebuilds the networks with union-find in circuit.js. The graph displays the three required links. The diagnosis also checks for shorts and extra bridges between groups. The LED glows only when all six terminals form the three specified pairs. Wire colour and direction do not affect the result.
+Keyboard users can tab to the board and use arrows, Enter or Space, and Escape. The Parts inspector offers coordinate selectors as an alternative to tapping contacts. Use Zoom and scroll for dense layouts. Motion follows the browser’s reduced-motion preference.
 
-Three independent pairs need at least three jumpers. With exactly three available, each must join one required pair. The repair search considers six permutations and eight orientations, keeps already correct strips and proposes a free hole on each missing strip. The interface presents one move at a time and recalculates after each edit.
+[Desktop fault preview](docs/bridge.png) · [Narrow touch layout](docs/mobile.png) · [Engineering notes and benchmark](ENGINEERING.md) · [Original LED lab](classic.html)
 
-**Limits** — This is one educational series circuit. It checks topology only. It does not detect photos, simulate component behaviour or verify hardware safety. The LED polarity and resistor are fixed. Wire crossings do not create connections. Work only in the virtual lab for the fault examples. Refreshing discards changes.
+## Five reproducible investigations
 
-## Reproduce the checks and walkthrough
+| Lesson | Initial failure | Expected result after correction |
+|---|---|---|
+| First light | Missing anode connection | 3.3 V supply, 330 Ω resistor, about 4.286 mA |
+| Half supply | Open return | 5 V across two 1 kΩ resistors, 2.500 V midpoint |
+| Parallel paths | Ideal source shorted | 3 V across two parallel 1 kΩ branches, 6 mA total |
+| Reverse bias | LED orientation | Forward current near 6.25 mA |
+| Balance the bridge | Two disconnected paths | Two 2.5 V midpoints and zero current through R5 |
 
-- Run `node test.js` with Node 18+ for the five examples, invalid inputs, 648 single-end relocations and 300 deterministic shuffled layouts.
-- Optional browser tools require Python 3.10+, `python -m pip install playwright` and `python -m playwright install chromium`. Alternatively set CHROME to a compatible Chromium executable.
-- Run `python browser_test.py` for offline desktop and touch-viewport interactions at 1280, 390 and 320 pixels.
-- With FFmpeg and libx264 installed, `python demo.py` generates Faraday-Live-demo.mp4 from actual browser states with captions. The silent walkthrough runs 2 minutes 16 seconds. The script replaces that local output when rerun.
-- Run `python bundle.py` to make a portable, single-file HTML copy.
+## Reproduce
 
-## Credits and AI disclosure
+Run from the repository root. Node 18+ runs the engine checks. Browser scripts use Python 3.10+, Playwright and Chromium. Video generation also needs FFmpeg with libx264.
 
-4onv selected the concept and product name and supplied the logo. OpenAI ChatGPT and Codex assisted with ideation and generated the prototype implementation, visual layout, circuit logic, tests, documentation and captioned walkthrough. The application uses no runtime AI. The code and examples were created for this event. No earlier project code was incorporated.
+```sh
+node test.js
+node verify.js
+python -m pip install playwright
+python -m playwright install chromium
+python bundle.py
+python workbench_test.py
+python browser_test.py
+python demo.py
+```
 
-The app uses native browser APIs and system fonts. Development and validation use Node.js, Python, Playwright, Chromium and FFmpeg. These tools are not bundled. The supplied logo is included for this project.
+Alternatively set CHROME to a compatible Chromium executable. Set AXE to the local path of axe.min.js for optional WCAG rule checks. No runtime dependencies are bundled. The standalone HTML includes the current bench. The original lab remains in the source directory. The two demonstration scripts each replace the same local MP4 output, so run only the one you want.
 
-[Event rules](https://cosmohacks.devpost.com/rules) · [Judging guide](https://www.cosmohacks.com/judging.html)
+## Demo narrative
+
+The 2:16 captioned walkthrough generated by **demo.py** opens with the division, then shows a rejected placement, an alternative valid fix, graph inspection and a real calculated reading. Switch to the divider and ask for the midpoint before probing it. Short the ideal supply in the virtual example and show why the meter refuses a reading. End by making a new fault in the balanced bridge and replaying a seeded challenge.
+
+## Scope and attribution
+
+This educational model supports 6–30 split columns, one ideal 0.1–5 V DC source, resistors, jumpers and up to four simplified LEDs, with 16 components total. It does not recognize photos, operate instruments, model transients, simulate high-voltage systems or certify hardware. No classroom outcome or physical measurement is claimed.
+
+4onv selected the idea and name and supplied the logo. OpenAI ChatGPT and Codex assisted ideation and generated the interface, engine, tests, documentation and demo capture scripts. The app uses deterministic local algorithms with no runtime AI. The earlier LED exercise was built during the same event and remains accessible. No earlier hackathon project code was imported. The screenshots show the working app. The SVG artwork and controls were drawn in code for this project.
+
+[Official event](https://cosmohacks.devpost.com/) · [Rules](https://cosmohacks.devpost.com/rules) · [Judging](https://www.cosmohacks.com/judging.html)

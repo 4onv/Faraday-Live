@@ -7,7 +7,7 @@ with sync_playwright() as pw:
   p=b.new_page(viewport=dict(width=width,height=900),has_touch=width<500)
   errors=[]
   p.on('pageerror',lambda e:errors.append(str(e)))
-  p.goto(Path('index.html').resolve().as_uri())
+  p.goto(Path('classic.html').resolve().as_uri())
   p.set_default_timeout(3000)
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth && document.images[0].naturalWidth>0')
   def hit(sel):

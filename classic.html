@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faraday-Live · Breadboard lab</title>
+<link rel="stylesheet" href="style.css">
+<header><div><img src="Faraday-Live.png" alt="Faraday-Live"><button id="help">ⓘ &nbsp; Lab guide</button></div></header>
+<main>
+<div class="heading"><div><small>LAB 01 &nbsp; / &nbsp; CIRCUIT DEBUGGING</small><h1>Light the LED</h1></div><label>Practice circuit<select id="lab"></select></label></div>
+<div class="layout">
+<section class="stage">
+<div class="toolbar"><b>Virtual breadboard</b><div><button id="undo">↶ Undo</button><button id="reset">Reset</button></div></div>
+<div class="canvas"><svg id="board" viewBox="0 0 560 468" role="group" aria-label="Breadboard with movable jumper ends"></svg></div>
+<div id="hint" aria-live="polite"></div>
+</section>
+<aside>
+<section class="diagnosis"><small>LIVE DIAGNOSIS</small><div id="report" aria-live="polite"></div><button id="fix"></button></section>
+<section><small>CONNECTION GRAPH</small><div id="graph"></div><div id="checks"></div></section>
+</aside></div>
+<section class="editor"><div><small>JUMPER EDITOR</small><p>Choose an end, then tap an empty hole. You can also edit both ends here.</p></div><div id="wires"></div></section>
+<footer>Virtual exercise only · Disconnect power before handling real circuits. &nbsp; / &nbsp; All calculations run on this device.</footer>
+</main>
+<dialog><form method="dialog"><button style="float:right">Close</button></form><small>LAB GUIDE</small><h2>Follow the current path</h2>
+<p>Connect the positive terminal to the resistor, the resistor to the LED’s anode, and its cathode back to the negative terminal.</p>
+<p>Each numbered column has two separate metal strips. A–E share a connection. F–J share another. The centre gap separates them. A jumper joins two strips.</p>
+<p>Select a coloured end to highlight its electrical network. Pick a free hole to move it, or use the jumper editor below the board. The fixed components stay in place. Undo a move or reset the example at any time.</p>
+<p>The graph compares wired connections against a fixed series circuit. The glow indicates matching topology only. This diagram does not measure voltage, simulate current, recognize photos or certify hardware.</p></dialog>
+<script src="circuit.js"></script><script src="app.js"></script>
+</html>
